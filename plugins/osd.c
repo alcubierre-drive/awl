@@ -49,6 +49,8 @@ struct awl_osd {
     /** a wallpaper change is under way that shows once it's done
      * (:c:func:`awl_osd_wallpaper_ask`) */
     bool wallpaper_due;
+    /** the backlight daemon's automatic updates, as the last redraw found them */
+    bool automatic;
 };
 
 /** k's value and what goes with it in one number; -1 not known */
@@ -103,7 +105,7 @@ static awl_notif_send_t base( const awl_osd_t* o ) {
     return n;
 }
 
-static void send( const awl_osd_t* o, kind_t k, long long s, const char* label ) {
+static awl_notif_send_t notif( const awl_osd_t* o, kind_t k, long long s, const char* label ) {
     const awl_plugin_config_t* pc = &o->p->plugin_config;
     awl_notif_send_t n = base( o );
     if (label) AWL_SET( n.look.progress, pc->colors.osd_unasked );
@@ -129,6 +131,11 @@ static void send( const awl_osd_t* o, kind_t k, long long s, const char* label )
         n.value = percent( b );
     }
     if (n.image && !*n.image) n.image = NULL;
+    return n;
+}
+
+static void send( const awl_osd_t* o, kind_t k, long long s, const char* label ) {
+    awl_notif_send_t n = notif( o, k, s, label );
     awl_notify_send( &n );
 }
 
@@ -225,6 +232,16 @@ void awl_osd_redraw( awl_osd_t* o ) {
         w->due = 0;
     }
     for (int k = 0; k < OSD_N; k++) unasked( o, (kind_t)k, now );
+    /* the automatic brightness switched off: the brightness it stays at,
+     * its bar in colors.bad */
+    const bool automatic = o->p->backlight && atomic_load( &o->p->backlight->enabled );
+    const long long b = state( o, OSD_BRIGHTNESS );
+    if (o->automatic && !automatic && b >= 0) {
+        awl_notif_send_t n = notif( o, OSD_BRIGHTNESS, b, NULL );
+        AWL_SET( n.look.progress, o->p->plugin_config.colors.bad );
+        awl_notify_send( &n );
+    }
+    o->automatic = automatic;
 }
 
 /** no change came in QUIET_MS: what is asked for goes out as it is (at its

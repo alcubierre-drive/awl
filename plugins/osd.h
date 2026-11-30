@@ -16,7 +16,9 @@
  * asked for goes out by its cause, with it as the summary and the bar in
  * :c:member:`colors.osd_unasked <awl_plugin_colors_t.osd_unasked>`: the daemon's automatic brightness, an ``Update()``
  * or another client's ``Adjust()`` (the daemon's ``LastSource``), another
- * output or port; not a mixer's change, nor a (re)connection's.
+ * output or port; not a mixer's change, nor a (re)connection's. The
+ * daemon's automatic brightness switching off brings the brightness as it
+ * stays, the bar in :c:member:`colors.bad <awl_plugin_colors_t.bad>`.
  * :c:enumerator:`AWL_NOTIF_OSD`: through do-not-disturb, not in the history, the menu or
  * the bar widget's counts.
  */

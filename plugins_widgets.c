@@ -666,10 +666,10 @@ static int sni_widget_center( widget_t* w, const sni_widget_t* u, int i ) {
  * Activate fails). Middle: SecondaryActivate. An item without a menu draws
  * its own on ContextMenu. With its menu open, any press only closes it. */
 static void sni_widget_click( widget_t* w, uint32_t x, int button, uint32_t mods ) {
+    (void)mods;
     awl_plugin_data_t* P = w->plugins;
     sni_widget_t* u = w->userdata;
     int i = sni_widget_at( u, (int32_t)x );
-    (void)mods;
     if (!P->sni || i < 0) return;
     const awl_sni_item_t* it = &u->snap->items[i];
     awl_tray_tooltip_drop( P->tray_tip, u->tip );
@@ -692,10 +692,10 @@ static void sni_widget_click( widget_t* w, uint32_t x, int button, uint32_t mods
 }
 
 static void sni_widget_scroll( widget_t* w, uint32_t x, int amount, uint32_t mods ) {
+    (void)mods;
     awl_plugin_data_t* P = w->plugins;
     sni_widget_t* u = w->userdata;
     int i = sni_widget_at( u, (int32_t)x );
-    (void)mods;
     if (P->sni && i >= 0 && amount) sni_scroll( P->sni, u->snap->items[i].serial, amount, 0 );
 }
 
@@ -1415,14 +1415,12 @@ static void ipwidget_free( void* userdata ) {
 }
 
 static void tagwidget_scroll( widget_t* w, uint32_t x, int amount, uint32_t mods ) {
-    (void)mods;
-    (void)w;
-    (void)x;
+    (void)mods; (void)w; (void)x;
     awl_host->actions->cycle_view( awl_host->srv, &(Arg){.i=amount} );
 }
 static void tagwidget_click( widget_t* w, uint32_t x, int button, uint32_t mods ) {
-    int t = (double)x / (double)w->width * w->bar->ntags;
     (void)mods;
+    int t = (double)x / (double)w->width * w->bar->ntags;
     switch (button) {
         case BTN_LEFT: awl_host->actions->view( awl_host->srv, &(Arg){.ui = (1 << t)} ); break;
         case BTN_RIGHT: awl_host->actions->toggle_view( awl_host->srv, &(Arg){.ui = (1 << t)} ); break;
@@ -1432,12 +1430,12 @@ static void tagwidget_click( widget_t* w, uint32_t x, int button, uint32_t mods 
 }
 
 static void layoutwidget_scroll( widget_t* w, uint32_t x, int amount, uint32_t mods ) {
-    (void)mods;
-    (void)w; (void)x; awl_host->actions->cycle_layout( awl_host->srv, &(Arg){.i=amount} );
+    (void)mods; (void)w; (void)x;
+    awl_host->actions->cycle_layout( awl_host->srv, &(Arg){.i=amount} );
 }
 static void layoutwidget_click( widget_t* w, uint32_t x, int button, uint32_t mods ) {
-    (void)mods;
-    (void)w; (void)x; awl_host->actions->cycle_layout( awl_host->srv, &(Arg){.i=button==BTN_LEFT?1:-1} );
+    (void)mods; (void)w; (void)x;
+    awl_host->actions->cycle_layout( awl_host->srv, &(Arg){.i=button==BTN_LEFT?1:-1} );
 }
 
 static void taskbarwidget_scroll( widget_t* w, uint32_t x, int amount, uint32_t mods ) {
@@ -1467,14 +1465,19 @@ static void taskbarwidget_click( widget_t* w, uint32_t x, int button, uint32_t m
 
 static void pulsewidget_click( widget_t* w, uint32_t x, int button, uint32_t mods ) {
     awl_plugin_data_t* P = w->plugins;
-    (void)mods;
-    (void)w; (void)x; (void)button;
+    (void)w; (void)x;
     const char* const* mixer = P->plugin_config.volume.mixer;
-    if (mixer && mixer[0]) awl_host->actions->spawn( awl_host->srv, &(Arg){.v=mixer} );
+    if (mods & WLR_MODIFIER_SHIFT) {
+        switch (button) { case BTN_LEFT:   awl_speaker_mute_toggle(P); break;
+                          case BTN_MIDDLE: awl_mic_mute_toggle(P);     break;
+                          case BTN_RIGHT:  awl_volume_mute_toggle(P);  break;
+                          default: break; }
+    } else if (mixer && mixer[0]) {
+        awl_host->actions->spawn(awl_host->srv, &(Arg){.v=mixer});
+    }
 }
 static void pulsewidget_scroll( widget_t* w, uint32_t x, int amount, uint32_t mods ) {
-    (void)mods;
-    (void)w; (void)x;
+    (void)mods; (void)w; (void)x;
     awl_volume_adjust( w->plugins, amount < 0 ? 0.025f : -0.025f );
 }
 
@@ -1502,8 +1505,7 @@ static void clockwidget_leave( widget_t* w ) {
 /* pages the calendar the hover opened; does nothing while it is closed */
 static void clockwidget_scroll( widget_t* w, uint32_t x, int amount, uint32_t mods ) {
     awl_plugin_data_t* P = w->plugins;
-    (void)mods;
-    (void)w; (void)x;
+    (void)mods; (void)w; (void)x;
     awl_calpopup_scroll( P->calpopup, amount );
 }
 
@@ -1512,8 +1514,7 @@ static void clockwidget_scroll( widget_t* w, uint32_t x, int amount, uint32_t mo
  * hover's would (callback_leave). */
 static void clockwidget_click( widget_t* w, uint32_t x, int button, uint32_t mods ) {
     awl_plugin_data_t* P = w->plugins;
-    (void)mods;
-    (void)x;
+    (void)mods; (void)x;
     const int timer = awl_timerpopup_shown( P->timerpopup );
     clockwidget_leave( w );
     if (button != BTN_RIGHT) return;
@@ -1777,8 +1778,7 @@ static uint32_t backlightwidget_draw( widget_t* w, uint32_t x, pixman_image_t* p
 }
 
 static void backlightwidget_click( widget_t* w, uint32_t x, int button, uint32_t mods ) {
-    (void)mods;
-    (void)w; (void)x;
+    (void)mods; (void)w; (void)x;
     awl_plugin_data_t* P = w->plugins;
     if (!P->backlight) return;
     // both start the daemon if it isn't running
@@ -1789,8 +1789,7 @@ static void backlightwidget_click( widget_t* w, uint32_t x, int button, uint32_t
 }
 
 static void backlightwidget_scroll( widget_t* w, uint32_t x, int amount, uint32_t mods ) {
-    (void)mods;
-    (void)w; (void)x;
+    (void)mods; (void)w; (void)x;
     awl_brightness_adjust( w->plugins, amount < 0 ? 0.025f : -0.025f );
 }
 
