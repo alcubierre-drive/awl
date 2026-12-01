@@ -159,6 +159,8 @@ struct Client {
     bool is_on_top:1;
     /** a rule's :c:type:`Rule` inhibit_idle */
     bool inhibit_idle:1;
+    /** a rule's :c:type:`Rule` self_resize */
+    bool self_resize:1;
     /** waited for :c:macro:`RESIZE_WAIT_MS` since resize_sent, the output was
      * drawn without its answer (logged once) */
     bool resize_late:1;
@@ -167,6 +169,9 @@ struct Client {
     /** when the oldest unanswered resize went out, in ms (CLOCK_MONOTONIC):
      * ``render_mon()`` waits for it only :c:macro:`RESIZE_WAIT_MS` */
     int64_t resize_sent;
+    /** the size a tiled self_resize client last took on its own, answered
+     * with its tile's; 0 none */
+    int self_width, self_height;
 };
 
 /** a view's layout and its settings, :c:member:`Monitor.tag_layouts` */

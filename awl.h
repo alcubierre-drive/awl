@@ -172,7 +172,10 @@ typedef struct {
 /** A rule for new windows whose app id and title contain id and title (NULL:
  * any), :c:member:`awl_config_t.rules`; every rule that matches counts.
  * inhibit_idle: the window, while visible, inhibits idle as an idle inhibitor
- * would (:c:func:`check_idle_inhibitor`). */
+ * would (:c:func:`check_idle_inhibitor`).
+ * self_resize: the window may resize itself (Zoom opening a side panel);
+ * floating it gets that size, tiled it is sent its tile's size again instead
+ * of being cut to it. */
 typedef struct {
     const char *id;
     const char *title;
@@ -183,6 +186,7 @@ typedef struct {
     bool blur;
     float one_minus_alpha;
     bool inhibit_idle;
+    bool self_resize;
 } Rule;
 
 /**

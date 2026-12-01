@@ -92,6 +92,7 @@ void apply_rules( awl_server_t *srv, Client *c ) {
             }
             c->one_minus_alpha = r->one_minus_alpha;
             c->inhibit_idle |= r->inhibit_idle;
+            c->self_resize |= r->self_resize;
             if (r->blur && !c->blur) attach_blur(srv->cfg, c);
         }
     }
@@ -140,6 +141,27 @@ void commit_notify( struct wl_listener *listener, void *data ) {
             request_decoration_mode(&c->set_decoration_mode, c->decoration);
         wlr_xdg_toplevel_set_size(c->surface.xdg->toplevel, 0, 0);
         return;
+    }
+
+    /* a Rule self_resize client resizing itself (Zoom opening a side panel);
+     * not while it owes an answer to a resize or is resized with the mouse */
+    const struct wlr_box *g = &c->surface.xdg->geometry;
+    if (c->self_resize && c->mon && !c->is_fullscreen && !c->resize && c != srv->cursor.grab_client
+            && g->width > 0 && g->height > 0) {
+        const int w = c->geom.width - 2 * (int)c->bw, h = c->geom.height - 2 * (int)c->bw;
+        if (c->is_floating || !selected_layout(c->mon)->arrange) {
+            /* floating: its size, which resize() below confirms */
+            c->geom.width = g->width + 2 * (int)c->bw;
+            c->geom.height = g->height + 2 * (int)c->bw;
+        } else if (g->width == w && g->height == h) {
+            c->self_width = c->self_height = 0;
+        } else if (g->width != c->self_width || g->height != c->self_height) {
+            /* tiled: its tile's size again, once per size it takes (one that
+             * doesn't fit would take it at every commit) */
+            c->self_width = g->width;
+            c->self_height = g->height;
+            wlr_xdg_toplevel_set_size(c->surface.xdg->toplevel, w, h);
+        }
     }
 
     resize(srv, c, c->geom, (c->is_floating && !c->is_fullscreen));
