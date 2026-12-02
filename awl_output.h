@@ -18,6 +18,10 @@ void output_mgr_apply( struct wl_listener *listener, void *data );
 void output_mgr_test( struct wl_listener *listener, void *data );
 void power_mgr_set_mode( struct wl_listener *listener, void *data );
 
+/** the display's global filter (data: srv): a client of the process
+ * :c:member:`awl_config_t.single_output_process` sees, of the outputs, only
+ * the one focused when it first looked, for as long as it lives */
+bool output_global_filter( const struct wl_client *client, const struct wl_global *global, void *data );
 /** the monitor at x, y (layout coordinates), NULL if none */
 Monitor *xy_to_mon( awl_server_t *srv, double x, double y );
 /** the enabled monitor add places after sel_mon (or before, add < 0), NULL

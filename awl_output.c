@@ -470,6 +470,57 @@ void request_mon_state( struct wl_listener *listener, void *data ) {
     outputs_update(m->srv);
 }
 
+/** what :c:func:`output_global_filter` chose for a client, freed with it */
+typedef struct output_choice_t {
+    struct wl_listener destroy;
+    /** the only output global it sees (only compared, never followed: it
+     * may be gone), NULL: all */
+    const struct wl_global *output;
+} output_choice_t;
+
+static void output_choice_free( struct wl_listener *listener, void *data ) {
+    output_choice_t *ch = wl_container_of(listener, ch, destroy);
+    (void)data;
+    free(ch);
+}
+
+/* whether client's process is named name */
+static int client_process_is( struct wl_client *client, const char *name ) {
+    char path[32], comm[32] = "";
+    pid_t pid;
+    wl_client_get_credentials(client, &pid, NULL, NULL);
+    snprintf(path, sizeof(path), "/proc/%d/comm", (int)pid);
+    FILE *f = fopen(path, "r");
+    if (!f) return 0;
+    if (!fgets(comm, sizeof(comm), f)) comm[0] = '\0';
+    fclose(f);
+    comm[strcspn(comm, "\n")] = '\0';
+    return !strcmp(comm, name);
+}
+
+bool output_global_filter( const struct wl_client *client, const struct wl_global *global, void *data ) {
+    awl_server_t *srv = data;
+    struct wl_client *wc = (struct wl_client *)client;
+    struct wl_listener *l;
+    output_choice_t *ch;
+    if (!srv->cfg->single_output_process || wl_global_get_interface(global) != &wl_output_interface)
+        return true;
+    /* chosen once: a global it was shown must stay there to bind */
+    if ((l = wl_client_get_destroy_listener(wc, output_choice_free))) {
+        ch = wl_container_of(l, ch, destroy);
+    } else {
+        ch = calloc_or_die(1, sizeof(*ch));
+        ch->destroy.notify = output_choice_free;
+        wl_client_add_destroy_listener(wc, &ch->destroy);
+        if (srv->out.sel_mon && client_process_is(wc, srv->cfg->single_output_process)) {
+            awl_log_printf("matched client process '%s', fix to Monitor %p\n",
+                    srv->cfg->single_output_process, (void*)srv->out.sel_mon);
+            ch->output = srv->out.sel_mon->wlr_output->global;
+        }
+    }
+    return !ch->output || ch->output == global;
+}
+
 void update_mons( struct wl_listener *listener, void *data ) {
     awl_server_t *srv = wl_container_of(listener, srv, listen.layout_change);
     (void)data;

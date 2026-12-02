@@ -437,6 +437,7 @@ void setup( awl_server_t *srv ) {
     wl_signal_add(&srv->out.layout->events.change, &srv->listen.layout_change);
 
     wlr_xdg_output_manager_v1_create(srv->dpy, srv->out.layout);
+    wl_display_set_global_filter(srv->dpy, output_global_filter, srv);
 
     /* Configure a listener to be notified when new outputs are available on the
      * backend. */

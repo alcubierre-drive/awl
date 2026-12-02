@@ -464,6 +464,11 @@ typedef struct awl_config_t {
     /** org.freedesktop.ScreenSaver's Inhibit on the session bus inhibits
      * idle, visible or not (awl_screensaver.h) */
     bool screensaver_inhibit:1;
+    /** clients of a process of this name (``/proc/PID/comm``) see one
+     * output only: the one focused when they first look
+     * (:c:func:`output_global_filter`); Zoom offers to annotate a shared
+     * screen only with one. NULL: none. */
+    const char *single_output_process;
     /** after that many seconds without a key or the pointer, and without
      * an idle inhibitor (:c:func:`check_idle_inhibitor`), the
      * :c:member:`~awl_config_t.on_idle` actions run, once until the next
