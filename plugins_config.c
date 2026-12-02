@@ -350,8 +350,9 @@ static void configure( awl_config_t *c, awl_plugin_config_t *p ) {
     /* apps' org.freedesktop.ScreenSaver Inhibit (players, browsers, GTK
      * apps through the portal) holds it off */
     c->screensaver_inhibit = 1;
-    /* Zoom annotates a shared screen only if it sees just one */
-    c->single_output_process = "zoom";
+    // Zoom annotates a shared screen only if it sees just one. But the
+    // annotations break with this setting; unrecoverable...
+    // c->single_output_process = "zoom";
 
     /* the screen lock */
     c->lock.at_start = 1;
