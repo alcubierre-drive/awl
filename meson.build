@@ -197,13 +197,13 @@ awl = executable('awl',
 # awl_plugin_host.c and reloaded with plugin_restart (see awl_plugin_abi.h).
 # Only awl_plugin_entry is exported; everything else binds within the
 # library. AWL_HOSTED: reaches awl only through awl_host (awl_host.h). The
-# headers' cflags of awl's dependencies, not their libraries: those are awl's.
+# headers' cflags of awl's dependencies, not their libraries: those are awl's
+# (but xkbcommon, whose keymap the launcher's matcher reads, plugins/launcher.c).
 plugins_c_args = awl_c_args + ['-DAWL_HOSTED']
 plugins_deps = [
-  libpulse, libsystemd, pixman, fcft, threads, libm, glib,
+  libpulse, libsystemd, pixman, fcft, threads, libm, glib, xkbcommon,
   wlroots.partial_dependency(compile_args: true, includes: true),
   wayland.partial_dependency(compile_args: true, includes: true),
-  xkbcommon.partial_dependency(compile_args: true, includes: true),
   libinput.partial_dependency(compile_args: true, includes: true),
   scenefx.partial_dependency(compile_args: true, includes: true),
 ]

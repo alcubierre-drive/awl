@@ -26,6 +26,7 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
+#include <xkbcommon/xkbcommon.h>
 #include <xkbcommon/xkbcommon-keysyms.h>
 
 #define CFG (&la->p->plugin_config.launcher)
@@ -697,6 +698,8 @@ struct awl_launcher {
     indexer_t* ix;
     /** the matcher's tables (plugins/fuzzy.h) */
     awl_fuzzy_tables_t* fz;
+    /** the keyboard the query is typed on, for the matcher's slips */
+    awl_fuzzy_keys_t keys;
 };
 
 static int bar( const awl_launcher_t* la ) {
@@ -912,7 +915,7 @@ static int result_cmp( const void* a, const void* b ) {
  * mode's lines), the best first */
 static void filter( awl_launcher_t* la ) {
     awl_fuzzy_query_t q;
-    awl_fuzzy_query( &q, la->query );
+    awl_fuzzy_query( &q, la->query, &la->keys );
     la->nres = 0;
     la->sel = la->top = 0;
     if (!la->idx) return;
@@ -1120,7 +1123,7 @@ static void paint_bar( awl_launcher_t* la, pixman_image_t* pix, struct fcft_font
         return;
     }
     awl_fuzzy_query_t fq;
-    awl_fuzzy_query( &fq, la->query );
+    awl_fuzzy_query( &fq, la->query, &la->keys );
     const int inset = px( la, 2 );
     for (int i = 0; i < la->nshown; i++) {
         const int r = la->top + i, x = x0 + la->bx[i];
@@ -1162,7 +1165,7 @@ static void paint( void* data, pixman_image_t* pix, struct fcft_font* font, floa
         return;
     }
     awl_fuzzy_query_t fq;
-    awl_fuzzy_query( &fq, la->query );
+    awl_fuzzy_query( &fq, la->query, &la->keys );
     for (int i = 0; i < la->rows && la->top + i < la->nres; i++) {
         const int r = la->top + i, y = ry0 + i * la->row_h;
         if (r == la->sel)
@@ -1375,6 +1378,8 @@ static int key( awl_window_t* win, uint32_t sym, const char* utf8, uint32_t mods
     case XKB_KEY_Down: choose( la, la->sel + 1 ); return 1;
     case XKB_KEY_Page_Up: choose( la, la->sel - page( la ) ); return 1;
     case XKB_KEY_Page_Down: choose( la, la->sel + page( la ) ); return 1;
+    case XKB_KEY_Home: choose( la, 0 ); return 1;
+    case XKB_KEY_End: choose( la, la->nres - 1 ); return 1;
     case XKB_KEY_BackSpace:
         query_back( la, ctrl );
         filter( la );
@@ -1470,6 +1475,32 @@ void awl_launcher_toggle( awl_launcher_t* la, int mode ) {
     if (!la->idx) awl_host->timer_set( la->timer, ICON_POLL_MS );
 }
 
+/** where the keymap names puts each character (unshifted, else shifted),
+ * by its key's evdev code on a pc105 keyboard: none if it doesn't compile */
+static void keys_of_keymap( awl_fuzzy_keys_t* k, const struct xkb_rule_names* names ) {
+    /* the rows of character keys: evdev codes first to last, the first's
+     * column (in key widths) and the row (0: digits) */
+    static const struct { int first, last; float x; int row; } rows[] = {
+        { KEY_GRAVE, KEY_GRAVE, 0, 0 },          { KEY_1, KEY_EQUAL, 1, 0 },
+        { KEY_Q, KEY_RIGHTBRACE, 1.5f, 1 },      { KEY_A, KEY_APOSTROPHE, 1.75f, 2 },
+        { KEY_BACKSLASH, KEY_BACKSLASH, 12.75f, 2 }, { KEY_102ND, KEY_102ND, 1.25f, 3 },
+        { KEY_Z, KEY_SLASH, 2.25f, 3 },
+    };
+    struct xkb_context* ctx = xkb_context_new( XKB_CONTEXT_NO_FLAGS );
+    struct xkb_keymap* km = ctx ? xkb_keymap_new_from_names( ctx, names, XKB_KEYMAP_COMPILE_NO_FLAGS ) : NULL;
+    for (int level = 0; km && level < 2; level++)
+        for (size_t r = 0; r < sizeof rows / sizeof *rows; r++)
+            for (int code = rows[r].first; code <= rows[r].last; code++) {
+                const xkb_keysym_t* syms;
+                /* xkb's keycodes are evdev's + 8 */
+                if (xkb_keymap_key_get_syms_by_level( km, (xkb_keycode_t)code + 8, 0, level, &syms ) == 1)
+                    awl_fuzzy_key( k, xkb_keysym_to_utf32( syms[0] ), rows[r].x + (float)(code - rows[r].first),
+                                   rows[r].row );
+            }
+    xkb_keymap_unref( km );
+    xkb_context_unref( ctx );
+}
+
 awl_launcher_t* awl_launcher_start( awl_plugin_data_t* p ) {
     awl_launcher_t* la = calloc( 1, sizeof *la );
     if (!la) return NULL;
@@ -1478,6 +1509,7 @@ awl_launcher_t* awl_launcher_start( awl_plugin_data_t* p ) {
         free( la );
         return NULL;
     }
+    keys_of_keymap( &la->keys, &p->config.keyboard.xkb );
     indexer_t* x = calloc( 1, sizeof(*x) );
     if (!x) return la;
     pthread_mutex_init( &x->lock, NULL );

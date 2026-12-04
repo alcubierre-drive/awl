@@ -16,7 +16,12 @@
  *
  * The first three cost an error each, from a budget by the query's length
  * (:c:func:`awl_fuzzy_budget`), and a penalty in the score, so a match without
- * one ranks first. A wrong or extra character only counts inside a run of
+ * one ranks first. A slip costs half of that: a wrong key next to the right
+ * one on the keyboard (:c:type:`awl_fuzzy_keys_t`), or an extra one next to
+ * (or the same as) a key typed right before or after it ("asignal", "asgnal"
+ * for "Signal"; such an extra one may come first, too, before the start of a
+ * word, and needs no exact characters around it: it stands for nothing in
+ * the text). A wrong or extra character only counts inside a run of
  * matched ones: right after the one before (a wrong first character at the
  * start of a word), and right before the next, unless it is the last, in
  * a stretch of the text with at least three characters matched exactly
@@ -37,13 +42,28 @@ enum awl_fuzzy_limits {
     AWL_FUZZY_MAX_TEXT = 256,
     /** errors a query may have at most, however long */
     AWL_FUZZY_MAX_ERRORS = 3,
+    /** code points below this may have a key (:c:type:`awl_fuzzy_keys_t`):
+     * Latin, Greek, Cyrillic */
+    AWL_FUZZY_KEYS_CP = 0x500,
 };
 
-/** the matcher's tables: (errors + 1) x query x text cells, per kind of
- * cell a score and how it came about; :c:func:`awl_fuzzy_match`'s scratch,
- * about 1.3 MB */
+/** Where on the keyboard the key is that types a character, for telling a
+ * slip from other errors: for each (folded) code point, the key's column in
+ * quarter key widths + 1 (0: no key) and its row. Fill it with
+ * :c:func:`awl_fuzzy_key`. */
+typedef struct awl_fuzzy_keys_t {
+    uint8_t col[AWL_FUZZY_KEYS_CP], row[AWL_FUZZY_KEYS_CP];
+} awl_fuzzy_keys_t;
+
+/** cp (folded) is typed on the key at x key widths from the left of row
+ * (0 the digits); the first key given for a character wins */
+void awl_fuzzy_key( awl_fuzzy_keys_t* k, uint32_t cp, float x, int row );
+
+/** the matcher's tables: (half errors + 1) x query x text cells, per kind
+ * of cell a score and how it came about; :c:func:`awl_fuzzy_match`'s
+ * scratch, about 2.3 MB */
 typedef struct awl_fuzzy_tables_t {
-#define AWL_FUZZY_CELLS ((AWL_FUZZY_MAX_ERRORS + 1) * AWL_FUZZY_MAX_QUERY * AWL_FUZZY_MAX_TEXT)
+#define AWL_FUZZY_CELLS ((2 * AWL_FUZZY_MAX_ERRORS + 1) * AWL_FUZZY_MAX_QUERY * AWL_FUZZY_MAX_TEXT)
     int D[AWL_FUZZY_CELLS], L[AWL_FUZZY_CELLS], O[AWL_FUZZY_CELLS], G[AWL_FUZZY_CELLS];
     uint8_t BD[AWL_FUZZY_CELLS], BL[AWL_FUZZY_CELLS], BO[AWL_FUZZY_CELLS], BG[AWL_FUZZY_CELLS];
 } awl_fuzzy_tables_t;
@@ -54,18 +74,22 @@ typedef struct awl_fuzzy_query_t {
     int n;
     /** errors allowed (:c:func:`awl_fuzzy_budget`) */
     int budget;
+    /** the keyboard, NULL: unknown, no error is a slip */
+    const awl_fuzzy_keys_t* keys;
 } awl_fuzzy_query_t;
 
 /** the errors a query of n characters may have: none up to 2, one up to 4,
  * two up to 7, then :c:enumerator:`AWL_FUZZY_MAX_ERRORS` */
 int awl_fuzzy_budget( int n );
 
-/** Folds text (UTF-8) into q, its budget by its length. */
-void awl_fuzzy_query( awl_fuzzy_query_t* q, const char* text );
+/** Folds text (UTF-8) into q, its budget by its length, typed on keys
+ * (NULL: unknown; it has to outlive q). */
+void awl_fuzzy_query( awl_fuzzy_query_t* q, const char* text, const awl_fuzzy_keys_t* keys );
 
 /** Matches q against text (UTF-8), in tb's tables (whatever they hold). Returns 0 if it doesn't match, else 1
  * with its score in ``*score`` (higher is better; the errors' penalty already
- * in it) and the errors in ``*errors`` (either may be NULL). An empty query
+ * in it) and the errors in ``*errors``, in half errors (either may be
+ * NULL). An empty query
  * matches everything with score 0. pos (NULL: not wanted) gets, for each
  * of q's characters, the byte offset in text of the character it matched,
  * -1 for one that is an error (wrong or extra); a swapped pair matched

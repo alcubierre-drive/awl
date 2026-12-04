@@ -17,8 +17,11 @@ enum {
     BONUS_CONSECUTIVE = 4,
     /** the query's first character counts its bonus this many times */
     FIRST_MULTIPLIER = 2,
-    /** an error's penalty, on top of the MATCH it misses */
+    /** an error's penalty, on top of the MATCH it misses; a slip's half */
     ERROR = 12,
+    /** a slip's key is at most this far from the right one, squared, in
+     * quarter key widths: next to it in its row or the next */
+    NEAR2 = 27,
 };
 
 #define NEG (INT_MIN / 4)
@@ -39,13 +42,18 @@ enum {
     B_SUB_START,  /* q[0] is wrong here, at the start of a word */
     B_SUB,        /* q[i] is wrong here, right after q[i - 1]'s */
     B_EXTRA,      /* q[i] is one too many, after q[i - 1]'s here */
+    /* D: q[1] matches at j, the start of a word, q[0] before it one too
+     * many (a slip) */
+    B_EXTRA_START,
+    /** or'ed into an error's how: a slip, half an error */
+    B_SLIP = 0x80,
 };
 
 /* Each q[0..i] done, ending at j: D the last one matched in a run (the
  * query's first one, or right after another); L matched after a gap, alone
  * so far; O an error, which only a match right after it closes (no gap, no
  * second error). Errors only follow D: an error has a run on both sides. G:
- * q[0..i] done before j, j a gap. One layer per number of errors. */
+ * q[0..i] done before j, j a gap. One layer per number of half errors. */
 /* (awl_fuzzy_tables_t; the functions name its tables by these letters) */
 #define AT( e, i, j ) (((e) * AWL_FUZZY_MAX_QUERY + (i)) * AWL_FUZZY_MAX_TEXT + (j))
 
@@ -55,7 +63,9 @@ enum { IN_D, IN_L, IN_O, IN_G };
 /** An error has to be in a segment (characters placed without a gap
  * between them) of at least this many exact ones, as many as the query has
  * if fewer: "term" doesn't match "Document Viewer" as "t", a gap, "er" and
- * an extra "m". */
+ * an extra "m". And of more than two per error: "termnal" doesn't match
+ * "arptables-translate" as "t", "r", "n" and "l" between errors. (An extra
+ * slip is no error here, nor exact: it stands for nothing in the text.) */
 #define SEGMENT_MIN 3
 
 /** Traces the alignment ending at cell e, n - 1, j of table in back: the
@@ -64,8 +74,8 @@ enum { IN_D, IN_L, IN_O, IN_G };
  * error in it has enough exact characters (SEGMENT_MIN). */
 static int trace( const awl_fuzzy_tables_t* tb, const int* off, int e, int n, int j, int in, int* pos ) {
     const uint8_t *const BD = tb->BD, *const BL = tb->BL, *const BO = tb->BO, *const BG = tb->BG;
-    /* per query character: an error (wrong or extra, or in a swapped
-     * pair), and whether a gap comes before it */
+    /* per query character: an error (1 wrong or extra, 2 in a swapped
+     * pair, 3 an extra slip), and whether a gap comes before it */
     char err[AWL_FUZZY_MAX_QUERY], gap[AWL_FUZZY_MAX_QUERY];
     int i = n - 1;
     memset( err, 0, sizeof err );
@@ -77,7 +87,8 @@ static int trace( const awl_fuzzy_tables_t* tb, const int* off, int e, int n, in
             j--;
             continue;
         }
-        const int how = in == IN_D ? BD[at] : in == IN_L ? BL[at] : BO[at];
+        const int how0 = in == IN_D ? BD[at] : in == IN_L ? BL[at] : BO[at];
+        const int how = how0 & ~B_SLIP, cost = how0 & B_SLIP ? 1 : 2;
         switch (how) {
         case B_START:
             pos[i] = off[j];
@@ -95,7 +106,7 @@ static int trace( const awl_fuzzy_tables_t* tb, const int* off, int e, int n, in
         case B_SWAP_D:
         case B_SWAP_L:
             in = how == B_SWAP_L ? IN_L : IN_D;
-            if (how != B_SWAP_START) e--;
+            e -= 2;
             pos[i] = off[j - 1];
             pos[i - 1] = off[j];
             err[i] = err[i - 1] = 2;
@@ -111,26 +122,34 @@ static int trace( const awl_fuzzy_tables_t* tb, const int* off, int e, int n, in
         case B_EXTRA:
             in = IN_D;
             pos[i] = -1;
-            err[i--] = 1;
-            e--;
+            /* an extra slip stands for nothing in the text */
+            err[i--] = how == B_EXTRA && cost == 1 ? 3 : 1;
+            e -= cost;
             j -= how == B_SUB;
+            break;
+        case B_EXTRA_START:
+            pos[1] = off[j];
+            pos[0] = -1;
+            err[0] = 3;
+            i = -1;
             break;
         default: /* can't happen */
             while (i >= 0) pos[i--] = -1;
             return 0;
         }
     }
-    /* each segment: its exact characters, whether it has an error */
+    /* each segment: its exact characters, its errors (twice: a swapped
+     * pair is one error in two characters) */
     int exact_all = 0;
     for (int k = 0; k < n; k++) exact_all += err[k] != 1;
     const int need = exact_all < SEGMENT_MIN ? exact_all : SEGMENT_MIN;
     for (int k = 0; k < n;) {
-        int exact = 0, bad = 0, l = k;
+        int exact = 0, errors2 = 0, l = k;
         do {
-            exact += err[l] != 1;
-            bad |= err[l];
+            exact += !err[l] || err[l] == 2;
+            errors2 += err[l] == 1 ? 2 : err[l] == 2;
         } while (++l < n && !gap[l]);
-        if (bad && exact < need) return 0;
+        if (errors2 && (exact < need || exact <= errors2)) return 0;
         k = l;
     }
     return 1;
@@ -229,11 +248,27 @@ static int bonus( uint32_t prev, uint32_t cur ) {
     return 0;
 }
 
-void awl_fuzzy_query( awl_fuzzy_query_t* q, const char* text ) {
+void awl_fuzzy_query( awl_fuzzy_query_t* q, const char* text, const awl_fuzzy_keys_t* keys ) {
     q->n = 0;
     while (text && *text && q->n < AWL_FUZZY_MAX_QUERY)
         q->cp[q->n++] = fold( utf8_next( &text ) );
     q->budget = awl_fuzzy_budget( q->n );
+    q->keys = keys;
+}
+
+void awl_fuzzy_key( awl_fuzzy_keys_t* k, uint32_t cp, float x, int row ) {
+    cp = fold( cp );
+    if (cp >= AWL_FUZZY_KEYS_CP || k->col[cp] || x < 0 || x > 60 || row < 0) return;
+    k->col[cp] = (uint8_t)(x * 4 + 1.5f);
+    k->row[cp] = (uint8_t)row;
+}
+
+/** whether a and b are on keys next to each other (or the same) */
+static int near( const awl_fuzzy_keys_t* k, uint32_t a, uint32_t b ) {
+    if (a == b) return 1;
+    if (!k || a >= AWL_FUZZY_KEYS_CP || b >= AWL_FUZZY_KEYS_CP || !k->col[a] || !k->col[b]) return 0;
+    const int dx = k->col[a] - k->col[b], dy = 4 * (k->row[a] - k->row[b]);
+    return dx * dx + dy * dy <= NEAR2;
 }
 
 static int max( int a, int b ) {
@@ -261,12 +296,23 @@ int awl_fuzzy_match( awl_fuzzy_tables_t* tb, const awl_fuzzy_query_t* q, const c
         raw_prev = raw;
     }
 
-    /* every query character needs a text character, but the extra ones */
-    const int K = q->budget;
+    /* K half errors; every query character needs a text character, but
+     * the extra ones */
+    const int K = 2 * q->budget;
     if (n > m + K) return 0;
-    /* each error costs the longest common subsequence one character at
-     * most: what has too short a one can't match, cheaply ruled out */
+    /* each error (each slip) costs the longest common subsequence one
+     * character at most: what has too short a one can't match, cheaply
+     * ruled out */
     if (lcs( q->cp, n, c, m ) < n - K) return 0;
+    /* the cost of q[i] extra: a slip next to a neighbor (or a double),
+     * and wrong at j: a slip next to the right key; once, for every layer */
+    int extra[AWL_FUZZY_MAX_QUERY];
+    uint8_t sub[AWL_FUZZY_MAX_QUERY][AWL_FUZZY_MAX_TEXT];
+    for (int i = 0; i < n; i++) {
+        extra[i] = (i && near( q->keys, q->cp[i], q->cp[i - 1] )) ||
+                   (i + 1 < n && near( q->keys, q->cp[i], q->cp[i + 1] )) ? 1 : 2;
+        for (int j = 0; j < m; j++) sub[i][j] = near( q->keys, q->cp[i], c[j] ) ? 1 : 2;
+    }
 
 /* v = t + add, how = h, if t is a score and that's better */
 #define TRY( v, how, t, add, h ) do { \
@@ -293,20 +339,25 @@ int awl_fuzzy_match( awl_fuzzy_tables_t* tb, const awl_fuzzy_query_t* q, const c
                         TRY( l, lhow, G[AT( e, i - 1, j - 1 )], MATCH + b[j], B_GAP );
                     }
                 }
-                if (e && i && j && q->cp[i - 1] != q->cp[i] && q->cp[i - 1] == c[j] && q->cp[i] == c[j - 1]) {
+                if (i == 1 && e >= extra[0] && extra[0] == 1 && c[j] == q->cp[1] && b[j] == BONUS_BOUNDARY)
+                    TRY( d, dhow, 0, MATCH + FIRST_MULTIPLIER * b[j], B_EXTRA_START | B_SLIP );
+                if (e >= 2 && i && j && q->cp[i - 1] != q->cp[i] && q->cp[i - 1] == c[j] &&
+                    q->cp[i] == c[j - 1]) {
                     if (i == 1) {
                         TRY( d, dhow, 0, 2 * MATCH + FIRST_MULTIPLIER * b[j - 1], B_SWAP_START );
                     } else if (j >= 2) {
                         const int both = 2 * MATCH + max( b[j - 1], BONUS_CONSECUTIVE );
-                        TRY( d, dhow, D[AT( e - 1, i - 2, j - 2 )], both, B_SWAP_D );
-                        TRY( d, dhow, L[AT( e - 1, i - 2, j - 2 )], both, B_SWAP_L );
+                        TRY( d, dhow, D[AT( e - 2, i - 2, j - 2 )], both, B_SWAP_D );
+                        TRY( d, dhow, L[AT( e - 2, i - 2, j - 2 )], both, B_SWAP_L );
                     }
                 }
-                if (e && c[j] != q->cp[i]) {
-                    if (!i && b[j] == BONUS_BOUNDARY) TRY( o, ohow, 0, 0, B_SUB_START );
-                    else if (i && j) TRY( o, ohow, D[AT( e - 1, i - 1, j - 1 )], 0, B_SUB );
+                if (e >= sub[i][j] && c[j] != q->cp[i]) {
+                    const int slip = sub[i][j] == 1 ? B_SLIP : 0;
+                    if (!i && b[j] == BONUS_BOUNDARY) TRY( o, ohow, 0, 0, B_SUB_START | slip );
+                    else if (i && j) TRY( o, ohow, D[AT( e - sub[i][j], i - 1, j - 1 )], 0, B_SUB | slip );
                 }
-                if (e && i) TRY( o, ohow, D[AT( e - 1, i - 1, j )], 0, B_EXTRA );
+                if (i && e >= extra[i])
+                    TRY( o, ohow, D[AT( e - extra[i], i - 1, j )], 0, B_EXTRA | (extra[i] == 1 ? B_SLIP : 0) );
                 D[at] = d;
                 BD[at] = (uint8_t)dhow;
                 L[at] = l;
@@ -325,17 +376,17 @@ int awl_fuzzy_match( awl_fuzzy_tables_t* tb, const awl_fuzzy_query_t* q, const c
                 BG[at] = (uint8_t)ghow;
             }
 
-    /* the best end of each number of errors: the last query character's,
+    /* the best end of each number of half errors: the last query character's,
      * anywhere, a match or an error; what follows it costs nothing (the
      * shorter text wins ties, the caller's business) */
-    int best[AWL_FUZZY_MAX_ERRORS + 1], bj[AWL_FUZZY_MAX_ERRORS + 1], bin[AWL_FUZZY_MAX_ERRORS + 1];
+    int best[2 * AWL_FUZZY_MAX_ERRORS + 1], bj[2 * AWL_FUZZY_MAX_ERRORS + 1], bin[2 * AWL_FUZZY_MAX_ERRORS + 1];
     for (int e = 0; e <= K; e++) {
         best[e] = NEG;
         for (int j = 0; j < m; j++)
             for (int t = IN_D; t <= IN_O; t++) {
                 const int v = (t == IN_D ? D : t == IN_L ? L : O)[AT( e, n - 1, j )];
-                if (v > NEG && v - e * ERROR > best[e]) {
-                    best[e] = v - e * ERROR;
+                if (v > NEG && v - e * ERROR / 2 > best[e]) {
+                    best[e] = v - e * ERROR / 2;
                     bj[e] = j;
                     bin[e] = t;
                 }
