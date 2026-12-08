@@ -179,6 +179,9 @@ if lock_wayland_client.found() and lock_pam.found()
   # needs no file of its own in /etc/pam.d
   awl_lock_args = ['-DAWL_AWLOCK',
     '-DLOCK_PAM_SERVICE="@0@"'.format(get_option('lock_pam_service'))]
+  if get_option('lock_madvise')
+    awl_lock_args += '-DLOCK_MADVISE'
+  endif
 endif
 awl = executable('awl',
   'awl.c', 'awl_config.c', 'awl_output.c', 'awl_bar.c', 'awl_popup.c', 'awl_client.c',

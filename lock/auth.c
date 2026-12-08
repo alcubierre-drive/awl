@@ -8,6 +8,9 @@
 // /etc/pam.d. It needs no root: PAM's unix_chkpwd checks the user's own
 // password.
 #define _POSIX_C_SOURCE 200809L
+#ifdef LOCK_MADVISE
+#define _DEFAULT_SOURCE // madvise(), MADV_DONTDUMP: not POSIX
+#endif
 #include <pwd.h>
 #include <security/pam_appl.h>
 #include <stdlib.h>
@@ -16,8 +19,9 @@
 #include "awlock.h"
 
 // Password buffers: page aligned and mlock()ed, so they stay out of swap,
-// and cleared before they are freed. A failed mlock() is logged, and awlock
-// locks anyway: not locking would be worse.
+// and cleared before they are freed; with LOCK_MADVISE (meson option
+// lock_madvise) left out of core dumps too. A failed mlock() or madvise() is
+// logged, and awlock locks anyway: not locking would be worse.
 
 // memset(), but not optimised away for a buffer that is freed next: the
 // writes are volatile (explicit_bzero() and memset_explicit() need
@@ -40,12 +44,20 @@ static char *password_buffer_create( size_t size ) {
     if (mlock(buffer, size) != 0) {
         awl_err_printf("awlock: mlock() failed, a password may be swapped: %s\n", strerror(errno));
     }
+#ifdef LOCK_MADVISE
+    if (madvise(buffer, size, MADV_DONTDUMP) != 0) {
+        awl_err_printf("awlock: madvise() failed, password ∈ coredump: %s\n", strerror(errno));
+    }
+#endif
     return buffer;
 }
 
 static void password_buffer_destroy( char *buffer, size_t size ) {
     clear_buffer(buffer, size);
     munlock(buffer, size);
+#ifdef LOCK_MADVISE
+    madvise(buffer, size, MADV_DODUMP); // the heap's pages, for what comes next
+#endif
     free(buffer);
 }
 

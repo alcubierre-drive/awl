@@ -41,3 +41,7 @@ option('lock', type: 'feature', value: 'auto',
 # pam_systemd_home); Debian-like systems: common-auth
 option('lock_pam_service', type: 'string', value: 'system-auth',
        description: 'awlock: PAM service (a file in /etc/pam.d) for the password')
+# awlock's password buffers madvise()d MADV_DONTDUMP (Linux), so a core dump
+# leaves them out (lock/auth.c)
+option('lock_madvise', type: 'boolean', value: false,
+       description: 'awlock: keep password buffers out of core dumps (madvise)')

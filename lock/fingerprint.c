@@ -6,10 +6,12 @@
 // verify-no-match shows the logo as wrong, and a finished attempt starts
 // over (VerifyStop, VerifyStart). The retry-* results are only logged.
 //
-// If someone else holds the reader (AlreadyInUse), it is claimed again
-// after a while. A reader that disconnects (unplugged, suspend) is released
-// and looked up again after a while: it may come back under a new path. If
-// there is no reader or no fprintd, fingerprints are off until the next lock.
+// If someone else holds the reader (AlreadyInUse), it is released (in case
+// the claim is a stale one of ours) and claimed again after a while. A reader that disconnects (unplugged, suspend) is released
+// and looked up again after a while: it may come back under a new path. So
+// is a reader that isn't there, or fprintd: after a resume the reader may
+// take a while to come back. A failure is said once, until a reader is
+// claimed.
 // fprintd releases the reader when awlock's connection closes, so nothing
 // needs releasing on the way out.
 #define _POSIX_C_SOURCE 200809L
@@ -36,6 +38,7 @@ struct fingerprint {
     // VerifyStart has been answered: VerifyStatus signals are ours, not
     // those of another client's verification
     bool verifying;
+    bool said; // a failure to get a reader has been said
     struct loop_timer *retry;
 };
 
@@ -80,6 +83,20 @@ static void log_error( const char *what, sd_bus_message *m ) {
     const sd_bus_error *e = sd_bus_message_get_error(m);
     awl_err_printf("awlock: Fingerprint: %s: %s\n", what,
         e && e->message ? e->message : "failed");
+}
+
+// forgets the reader, if any, and looks for one again after a while; a
+// failure (what, if any) is said only the first time in a row
+static void lose_reader( struct fingerprint *fp, const char *what, sd_bus_message *m ) {
+    if (what && !fp->said) {
+        log_error(what, m);
+    }
+    fp->said = fp->said || what;
+    fp->verifying = false;
+    fp->status = sd_bus_slot_unref(fp->status);
+    free(fp->device);
+    fp->device = NULL;
+    retry_later(fp, find_reader);
 }
 
 static int verify_stopped( sd_bus_message *m, void *data, sd_bus_error *err ) {
@@ -131,10 +148,11 @@ static int claimed( sd_bus_message *m, void *data, sd_bus_error *err ) {
             awl_vrb_printf("awlock: Fingerprint: the reader is in use\n");
             retry_later(fp, claim_timer);
         } else {
-            log_error("Claim", m);
+            lose_reader(fp, "Claim", m);
         }
         return 0;
     }
+    fp->said = false;
     verify_start(fp);
     return 0;
 }
@@ -143,10 +161,19 @@ static void claim( struct fingerprint *fp ) {
     call_device(fp, "Claim", claimed, "s", ""); // "": this user
 }
 
+static int released( sd_bus_message *m, void *data, sd_bus_error *err ) {
+    (void)m; (void)err;
+    claim(data);
+    return 0;
+}
+
+// claims again after AlreadyInUse, releasing first: the claim fprintd holds
+// may be our own, gone stale (fprintd refuses Claim from its holder too);
+// another client's claim fprintd keeps
 static void claim_timer( void *data ) {
     struct fingerprint *fp = data;
     fp->retry = NULL;
-    claim(fp);
+    call_device(fp, "Release", released, "", NULL);
 }
 
 static int verify_status( sd_bus_message *m, void *data, sd_bus_error *err ) {
@@ -162,12 +189,8 @@ static int verify_status( sd_bus_message *m, void *data, sd_bus_error *err ) {
         fp->state->running = false; // unlocks, as a right password does
     } else if (strcmp(result, "verify-disconnected") == 0) {
         // the reader went: let it go, and find it (or another) later
-        fp->verifying = false;
         call_device(fp, "Release", NULL, "", NULL);
-        fp->status = sd_bus_slot_unref(fp->status);
-        free(fp->device);
-        fp->device = NULL;
-        retry_later(fp, find_reader);
+        lose_reader(fp, NULL, NULL);
     } else if (done) {
         // verify-no-match and the errors end an attempt: the next one
         if (strcmp(result, "verify-no-match") == 0) {
@@ -183,19 +206,12 @@ static int got_device( sd_bus_message *m, void *data, sd_bus_error *err ) {
     const char *path;
     (void)err;
     if (sd_bus_message_is_method_error(m, NULL)) {
-        // no fprintd, or no reader: no fingerprints, said once
-        const char *name = error_name(m);
-        if (name && strcmp(name, FPRINT ".Error.NoSuchDevice") == 0) {
-            awl_err_printf("awlock: Fingerprint: no reader, passwords only\n");
-        } else if (name && (strcmp(name, SD_BUS_ERROR_SERVICE_UNKNOWN) == 0 ||
-                strcmp(name, SD_BUS_ERROR_NAME_HAS_NO_OWNER) == 0)) {
-            awl_err_printf("awlock: Fingerprint: no fprintd, passwords only\n");
-        } else {
-            log_error("GetDefaultDevice", m);
-        }
+        // no fprintd, or no reader (yet): later
+        lose_reader(fp, "GetDefaultDevice", m);
         return 0;
     }
     if (sd_bus_message_read(m, "o", &path) < 0 || !(fp->device = strdup(path))) {
+        lose_reader(fp, NULL, NULL);
         return 0;
     }
     awl_vrb_printf("awlock: Fingerprint: reader %s\n", fp->device);
@@ -203,6 +219,7 @@ static int got_device( sd_bus_message *m, void *data, sd_bus_error *err ) {
         FPRINT_DEVICE, "VerifyStatus", verify_status, NULL, fp);
     if (r < 0) {
         awl_err_printf("awlock: Fingerprint: VerifyStatus: %s\n", strerror(-r));
+        lose_reader(fp, NULL, NULL);
         return 0;
     }
     claim(fp);

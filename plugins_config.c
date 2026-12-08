@@ -163,10 +163,10 @@ static const Rule rules[] = {
  * every monitor keeps the layout at the same index. */
 static const Layout layouts[] = {
     /* symbol     arrange function */
+    { "[×]",      AWL_LAYOUT(gapless_grid) },
     { "[|]",      AWL_LAYOUT(tile) },
     { "[·]",      NULL },    /* no layout function means floating behavior */
     { "[M]",      AWL_LAYOUT(monocle) },
-    { "[×]",      AWL_LAYOUT(gapless_grid) },
     { "[–]",      AWL_LAYOUT(bottom_stack) },
 };
 
@@ -233,6 +233,7 @@ static const char* const autostart[][8] = {
     { "system-config-printer-applet", NULL },
     { "Telegram", NULL },
     { "evolution", NULL },
+    { "files2clip", "/home/lennart/Desktop/PasteBin", NULL },
 };
 
 static const Key keys[] = {

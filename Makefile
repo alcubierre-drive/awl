@@ -6,7 +6,7 @@ all: build
 
 build:
 	mkdir -p build
-	meson setup --reconfigure --prefix=$(HOME)/software . build
+	meson setup --reconfigure --prefix=$(HOME)/software . build -Dlock_madvise=true
 
 clean:
 	rm -rf build

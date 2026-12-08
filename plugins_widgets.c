@@ -740,19 +740,32 @@ static void sni_widget_free( void* userdata ) {
     free( u );
 }
 
-/* the volume: a speaker filled from below as far as the volume goes (all
- * of it above 100 %), the rest dim, then the percentage; in the warning
- * color while muted, in the bad one above 100 %; the speaker alone in the
- * bad color while the config's volume.speaker sink is muted, the default
- * sink muted or not */
+/* the volume: a speaker with three waves beside it, as many of them lit
+ * as the volume reaches thirds (none at 0 or muted, all above 100 %), the
+ * rest dim, then the percentage; in the warning color while muted, in the
+ * bad one above 100 %; the speaker alone in the bad color while the
+ * config's volume.speaker sink is muted, the default sink muted or not */
 typedef struct {
     textsnap_t text;
     pixman_color_t speaker;
-    float level;
-    /** the speaker's size, its top and its gap to the text, in the bar's
-     * pixels */
+    /** the waves lit, 0 to :c:enumerator:`VOLUME_WAVES` */
+    int waves;
+    /** the speaker's (and its waves') size, its top and its gap to the
+     * text, in the bar's pixels */
     int sw, sh, sy, gap;
 } pulsesnap_t;
+
+/** the volume widget's speaker's waves */
+enum volume_waves { VOLUME_WAVES = 3 };
+/* the speaker's shapes, in units of its height: */
+/** the speaker's width, to its cone's mouth */
+static const float speaker_w = 0.5f;
+/** the waves' radii, from the middle of the cone's mouth */
+static const float wave_r[VOLUME_WAVES] = { 0.2f, 0.37f, 0.54f };
+/** the waves' thickness */
+static const float wave_t = 0.1f;
+/** the angle the waves span either way, in radians */
+static const float wave_a = 0.9f;
 
 static uint32_t pulsewidget_measure( widget_t* w ) {
     awl_plugin_data_t* P = w->plugins;
@@ -768,25 +781,29 @@ static uint32_t pulsewidget_measure( widget_t* w ) {
                                            P->colors.bar_fg;
     s->text.bg = P->colors.bar_bg;
     s->speaker = atomic_load( &P->pulse->speaker_muted ) ? P->colors.bad : s->text.fg;
-    s->level = val < 0 ? 0 : val > 1 ? 1 : val;
-    /* as tall as the digits, on their line as text() places them */
+    s->waves = muted || val <= 0 ? 0 : val >= 1 ? VOLUME_WAVES : 1 + (int)(val * VOLUME_WAVES);
+    /* a third taller than the digits, centered on them as text() places
+     * them, inside the bar */
     struct fcft_font* font = w->bar->font;
-    const int baseline = ((int)w->bar->height - font->height) / 2 - 2 + font->ascent;
+    const int h = (int)w->bar->height, baseline = (h - font->height) / 2 - 2 + font->ascent;
     const struct fcft_glyph* g = fcft_rasterize_char_utf32( font, U'0', FCFT_SUBPIXEL_NONE );
-    s->sh = g && g->height > 0 ? g->height : font->ascent;
-    s->sy = baseline - (g && g->height > 0 ? g->y : font->ascent);
-    s->sw = (int)lroundf( (float)s->sh * 0.8f );
+    const int dh = g && g->height > 0 ? g->height : font->ascent, dy = baseline - (g && g->height > 0 ? g->y : font->ascent);
+    s->sh = (int)lroundf( (float)dh * 4.0f / 3.0f );
+    if (s->sh > h - 2) s->sh = h - 2;
+    s->sy = dy + (dh - s->sh) / 2;
+    if (s->sy < 0) s->sy = 0;
+    s->sw = (int)ceilf( (float)s->sh * (speaker_w + wave_r[VOLUME_WAVES - 1] + wave_t / 2) );
     s->gap = (int)lroundf( 2.0f * w->bar->scale );
     // fixed width so the bar doesn't jitter while the volume changes
     return cell_width( P, w, (uint32_t)(s->sw + s->gap) + awl_host->text_width( w->bar->font, "___%" ) );
 }
 
 /** the speaker's shape, sw x sh, into an a8 mask: the box at the back, the
- * cone flaring to the right */
+ * cone flaring to the right, speaker_w of sh wide */
 static pixman_image_t* speaker_mask( int sw, int sh ) {
     pixman_image_t* mask = pixman_image_create_bits( PIXMAN_a8, sw, sh, NULL, 0 );
     if (!mask) return NULL;
-    const double w = sw, h = sh, bx = 0.3 * w, by0 = 0.3 * h, by1 = 0.7 * h;
+    const double h = sh, w = speaker_w * h, bx = 0.3 * w, by0 = 0.3 * h, by1 = 0.7 * h;
 #define PT( x, y ) { pixman_double_to_fixed( x ), pixman_double_to_fixed( y ) }
     const pixman_triangle_t tris[] = {
         { PT( 0, by0 ), PT( bx, by0 ), PT( bx, by1 ) },
@@ -799,6 +816,26 @@ static pixman_image_t* speaker_mask( int sw, int sh ) {
     return mask;
 }
 
+/** wave k's shape, sw x sh, into an a8 mask: an arc around the middle of
+ * the cone's mouth, its edges smoothed by their distance to the pixels'
+ * centers */
+static pixman_image_t* wave_mask( int sw, int sh, int k ) {
+    pixman_image_t* mask = pixman_image_create_bits( PIXMAN_a8, sw, sh, NULL, 0 );
+    if (!mask) return NULL;
+    uint8_t* bits = (uint8_t*)pixman_image_get_data( mask );
+    const int stride = pixman_image_get_stride( mask );
+    const float h = (float)sh, cx = speaker_w * h, cy = h / 2, r = wave_r[k] * h;
+    const float t = fmaxf( wave_t * h, 1.5f ), sa = sinf( wave_a ), ca = cosf( wave_a );
+    for (int y = 0; y < sh; y++)
+        for (int x = 0; x < sw; x++) {
+            const float dx = (float)x + 0.5f - cx, dy = fabsf( (float)y + 0.5f - cy );
+            const float radial = t / 2 + 0.5f - fabsf( hypotf( dx, dy ) - r ), side = dx * sa - dy * ca + 0.5f;
+            const float c = fminf( fminf( radial, side ), 1.0f );
+            bits[y * stride + x] = c > 0 ? (uint8_t)lroundf( c * 255.0f ) : 0;
+        }
+    return mask;
+}
+
 static uint32_t pulsewidget_draw( widget_t* w, uint32_t x, pixman_image_t* pix ) {
     awl_plugin_data_t* P = w->plugins;
     pulsesnap_t* s = w->userdata;
@@ -807,17 +844,13 @@ static uint32_t pulsewidget_draw( widget_t* w, uint32_t x, pixman_image_t* pix )
     widget_padding( P, w, &l, &r );
     awl_host->text( pix, w->bar->font, x, -2, w->width, h, 0, "", s->text.fg, s->text.bg );
     const int sx = (int)x + l, sy = s->sy;
-    pixman_image_t* mask = s->sw > 0 && s->sh > 0 ? speaker_mask( s->sw, s->sh ) : NULL;
-    if (mask) {
-        pixman_color_t dim = s->speaker;
-        dim.red /= 3, dim.green /= 3, dim.blue /= 3, dim.alpha /= 3;
-        const int filled = (int)lroundf( s->level * (float)s->sh );
-        pixman_image_t* solid = pixman_image_create_solid_fill( &dim );
-        pixman_image_composite32( PIXMAN_OP_OVER, solid, mask, pix, 0, 0, 0, 0, sx, sy, s->sw, s->sh - filled );
-        pixman_image_unref( solid );
-        solid = pixman_image_create_solid_fill( &s->speaker );
-        pixman_image_composite32( PIXMAN_OP_OVER, solid, mask, pix, 0, 0, 0, s->sh - filled, sx, sy + s->sh - filled,
-                                  s->sw, filled );
+    pixman_color_t dim = s->speaker;
+    dim.red /= 3, dim.green /= 3, dim.blue /= 3, dim.alpha /= 3;
+    for (int k = -1; k < VOLUME_WAVES && s->sw > 0 && s->sh > 0; k++) {
+        pixman_image_t* mask = k < 0 ? speaker_mask( s->sw, s->sh ) : wave_mask( s->sw, s->sh, k );
+        if (!mask) continue;
+        pixman_image_t* solid = pixman_image_create_solid_fill( k < s->waves ? &s->speaker : &dim );
+        pixman_image_composite32( PIXMAN_OP_OVER, solid, mask, pix, 0, 0, 0, 0, sx, sy, s->sw, s->sh );
         pixman_image_unref( solid );
         pixman_image_unref( mask );
     }
