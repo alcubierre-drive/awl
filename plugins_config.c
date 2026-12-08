@@ -163,9 +163,9 @@ static const Rule rules[] = {
  * every monitor keeps the layout at the same index. */
 static const Layout layouts[] = {
     /* symbol     arrange function */
-    { "[×]",      AWL_LAYOUT(gapless_grid) },
     { "[|]",      AWL_LAYOUT(tile) },
     { "[·]",      NULL },    /* no layout function means floating behavior */
+    { "[×]",      AWL_LAYOUT(gapless_grid) },
     { "[M]",      AWL_LAYOUT(monocle) },
     { "[–]",      AWL_LAYOUT(bottom_stack) },
 };
