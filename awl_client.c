@@ -87,9 +87,13 @@ void apply_rules( awl_server_t *srv, Client *c ) {
                 mon = srv->out.mons[r->monitor];
             if (c->is_floating || !selected_layout(mon)->arrange) {
                 /* client is floating or in floating layout */
-                if (r->w != 0 && r->h != 0)
-                    rbox = (struct wlr_box){ mon->w.x + mon->w.width - r->w,
-                            mon->w.y + mon->w.height - r->h, r->w, r->h };
+                if (r->w != 0 && r->h != 0) {
+                    int x = (r->w > 0) ? mon->w.x + mon->w.width - r->w :
+                                         mon->w.x + mon->w.width/2 + r->w/2;
+                    int y = (r->h > 0) ? mon->w.y + mon->w.height - r->h :
+                                         mon->w.y + mon->w.height/2 + r->h/2;
+                    rbox = (struct wlr_box){x, y, abs(r->w), abs(r->h)};
+                }
             }
             c->one_minus_alpha = r->one_minus_alpha;
             c->inhibit_idle |= r->inhibit_idle;
@@ -361,6 +365,11 @@ void focus_client( awl_server_t *srv, Client *c, int lift ) {
 
     /* Put the new client atop the focus stack and select its monitor */
     if (c && !client_is_unmanaged(c)) {
+        /* the previous top has the selected border, also when it doesn't have
+         * the keyboard (a popup took it), so old below is NULL */
+        Client *prev = wl_container_of(srv->clients.focus_order.next, prev, focus_link);
+        if (prev != c && !prev->is_urgent)
+            client_set_border_color(prev, (float[])RGBA(srv->clients.borders[BorderNorm]));
         wl_list_remove(&c->focus_link);
         wl_list_insert(&srv->clients.focus_order, &c->focus_link);
         srv->out.sel_mon = c->mon;
@@ -896,6 +905,10 @@ void resize( awl_server_t *srv, Client *c, struct wlr_box geo, int interact ) {
     /* Update scene-graph, including borders */
     wlr_scene_node_set_position(&c->scene->node, c->geom.x, c->geom.y);
     wlr_scene_node_set_position(&c->scene_surface->node, c->bw, c->bw);
+    /* a blur under scene_surface (clients with alpha) is offset by the
+     * border like the content; move it back so it covers the borders too */
+    if (c->blur && c->blur->node.parent == c->scene_surface)
+        wlr_scene_node_set_position(&c->blur->node, -(int)c->bw, -(int)c->bw);
     /* resize() runs on every commit, not just actual resizes (e.g. every
      * redrawn frame of a client with c->blur set); only touch the blur
      * node's size when it actually changed, otherwise scenefx redoes its

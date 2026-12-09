@@ -156,6 +156,7 @@ static const Rule rules[] = {
     { "org.gnome.Evolution",NULL,     1<<8,         0,           -1,   0,   0, 0, 0, 0, 0, NULL },
     { "evolution-alarm-notify", NULL, 1<<8,         1,           -1,   0,   0, 0, 0, 0, 0, NULL },
     { "org.pulseaudio.pavucontrol","Volume Control",0,1,         -1,   0,   0, 0, 0, 0, 0, NULL },
+    { "kitty",            NULL,       0,            1,           -1,-1000,-600,1,.3, 0, 0, "floating" },
     // { "kitty",            NULL,       0,            0,           -1,   0,   0, 0, 0, 0 },
 };
 
@@ -220,6 +221,7 @@ static const EnvVar environment[] = {
 
 /* commands */
 static const char *const term_cmd[] = { "kitty", "-d", "$HOME", NULL };
+static const char *const fterm_cmd[] = { "kitty", "--os-window-tag", "floating", "-d", "$HOME", NULL };
 static const char *const launcher_terminal[] = { "kitty", NULL };
 static const char *const hyprcopy[] = { "hyprcopy", NULL };
 static const char *const wdisplays[] = { "wdisplays", NULL };
@@ -243,6 +245,7 @@ static const Key keys[] = {
     { MODKEY,                    XKB_KEY_r,         AWL_ACTION(launcher),           {.i = AWL_LAUNCHER_RUN} },
     { MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_P,         AWL_ACTION(notifyconfig),       {0} },
     { MODKEY,                    XKB_KEY_Return,    AWL_ACTION(spawn),              {.v = term_cmd} },
+    { MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_Return,    AWL_ACTION(spawn),              {.v = fterm_cmd} },
     { MODKEY,                    XKB_KEY_y,         AWL_ACTION(backlightupdate),    {0} },
     { MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_Y,         AWL_ACTION(backlighttoggle),    {0} },
     { MODKEY,                    XKB_KEY_i,         AWL_ACTION(toggle_bar),         {0} },
