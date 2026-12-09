@@ -108,7 +108,8 @@ void gapless_grid( awl_server_t *srv, Monitor *m ) {
                     (fabsf(aM_min-a_optimal)+fabsf(aM_max-a_optimal));
 
     // lines: the cols (N division) or rows (M division); a client's cell is
-    // its place in its line. Clients fill a line before the next.
+    // its place in its line. Clients go column-wise: down a column, then the
+    // next to the right. In rows, a column is the cells with the same index.
     unsigned nlines = use_Ndiv ? Ni : Mi;
     const unsigned *counts = use_Ndiv ? Ncounts : Mcounts;
     int along  = use_Ndiv ? m->w.height : m->w.width,  // a line's length
@@ -123,7 +124,9 @@ void gapless_grid( awl_server_t *srv, Monitor *m ) {
             ? (struct wlr_box){ .x = m->w.x + b0, .y = m->w.y + a0, .width = b1 - b0, .height = a1 - a0 }
             : (struct wlr_box){ .x = m->w.x + a0, .y = m->w.y + b0, .width = a1 - a0, .height = b1 - b0 };
         resize(srv, c, box, 0);
-        if (++cell == counts[line]) { cell = 0; line++; }
+        if (use_Ndiv) { if (++cell == counts[line]) { cell = 0; line++; } }
+        else if (++line == nlines) // next column, from the first row that has it
+            for (cell++, line = 0; line < nlines && counts[line] <= cell; line++);
     }
 }
 
