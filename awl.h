@@ -175,7 +175,9 @@ typedef struct {
  * would (:c:func:`check_idle_inhibitor`).
  * self_resize: the window may resize itself (Zoom opening a side panel);
  * floating it gets that size, tiled it is sent its tile's size again instead
- * of being cut to it. */
+ * of being cut to it.
+ * xdg_tag: contained in the tag the client gave the window (xdg-toplevel-tag,
+ * set before it first shows), NULL: any. */
 typedef struct {
     const char *id;
     const char *title;
@@ -187,6 +189,7 @@ typedef struct {
     float one_minus_alpha;
     bool inhibit_idle;
     bool self_resize;
+    const char *xdg_tag;
 } Rule;
 
 /**

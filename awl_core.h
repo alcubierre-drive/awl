@@ -71,6 +71,7 @@
 #include <wlr/types/wlr_xdg_decoration_v1.h>
 #include <wlr/types/wlr_xdg_output_v1.h>
 #include <wlr/types/wlr_xdg_shell.h>
+#include <wlr/types/wlr_xdg_toplevel_tag_v1.h>
 #include <wlr/interfaces/wlr_buffer.h>
 #include <wlr/util/log.h>
 #include <wlr/util/region.h>
@@ -172,6 +173,9 @@ struct Client {
     /** the size a tiled self_resize client last took on its own, answered
      * with its tile's; 0 none */
     int self_width, self_height;
+    /** the tag the client gave the window (xdg-toplevel-tag), matched by a
+     * rule's :c:type:`Rule` xdg_tag; cut to 63 bytes, "" none */
+    char xdg_tag[64];
 };
 
 /** a view's layout and its settings, :c:member:`Monitor.tag_layouts` */

@@ -61,6 +61,7 @@ static void server_init( awl_server_t *srv ) {
     srv->listen.new_xdg_toplevel.notify = create_notify;
     srv->listen.new_xdg_popup.notify = create_popup;
     srv->listen.new_xdg_decoration.notify = create_decoration;
+    srv->listen.set_xdg_tag.notify = set_xdg_tag;
     srv->listen.new_layer_surface.notify = create_layer_surface;
     srv->listen.output_mgr_apply.notify = output_mgr_apply;
     srv->listen.output_mgr_test.notify = output_mgr_test;
@@ -180,6 +181,7 @@ void cleanup_listeners( awl_server_t *srv ) {
     wl_list_remove(&srv->listen.new_output.link);
     wl_list_remove(&srv->listen.new_xdg_toplevel.link);
     wl_list_remove(&srv->listen.new_xdg_decoration.link);
+    wl_list_remove(&srv->listen.set_xdg_tag.link);
     wl_list_remove(&srv->listen.new_xdg_popup.link);
     wl_list_remove(&srv->listen.new_layer_surface.link);
     wl_list_remove(&srv->listen.output_mgr_apply.link);
@@ -455,6 +457,7 @@ void setup( awl_server_t *srv ) {
     srv->xdg_shell = wlr_xdg_shell_create(srv->dpy, 6);
     wl_signal_add(&srv->xdg_shell->events.new_toplevel, &srv->listen.new_xdg_toplevel);
     wl_signal_add(&srv->xdg_shell->events.new_popup, &srv->listen.new_xdg_popup);
+    wl_signal_add(&wlr_xdg_toplevel_tag_manager_v1_create(srv->dpy, 1)->events.set_tag, &srv->listen.set_xdg_tag);
 
     srv->layer_shell = wlr_layer_shell_v1_create(srv->dpy, 3);
     wl_signal_add(&srv->layer_shell->events.new_surface, &srv->listen.new_layer_surface);

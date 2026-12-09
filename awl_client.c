@@ -74,12 +74,13 @@ void apply_rules( awl_server_t *srv, Client *c ) {
 
     const char *appid = client_get_appid(c);
     const char *title = client_get_title(c);
-    awl_log_printf( "SPAWN APPID '%s' @TITLE '%s'\n", appid, title );
+    awl_log_printf( "SPAWN APPID '%s' @TITLE '%s' (TAG '%s')\n", appid, title, c->xdg_tag );
     struct wlr_box rbox = {0};
 
     for (const Rule *r = srv->cfg->rules.v; r < srv->cfg->rules.v + srv->cfg->rules.n; r++) {
         if ((!r->title || strstr(title, r->title))
-                && (!r->id || strstr(appid, r->id))) {
+                && (!r->id || strstr(appid, r->id))
+                && (!r->xdg_tag || strstr(c->xdg_tag, r->xdg_tag))) {
             c->is_floating = r->is_floating;
             new_tags |= r->tags;
             if (r->monitor >= 0 && r->monitor < srv->out.nmons)
@@ -244,6 +245,13 @@ void create_decoration( struct wl_listener *listener, void *data ) {
     LISTEN(&deco->events.destroy, &c->destroy_decoration, destroy_decoration);
 
     request_decoration_mode(&c->set_decoration_mode, deco);
+}
+
+void set_xdg_tag( struct wl_listener *listener, void *data ) {
+    struct wlr_xdg_toplevel_tag_manager_v1_set_tag_event *e = data;
+    Client *c = e->toplevel->base->data;
+    (void)listener;
+    strncpy(c->xdg_tag, e->tag, sizeof(c->xdg_tag) - 1);
 }
 
 void create_notify( struct wl_listener *listener, void *data ) {

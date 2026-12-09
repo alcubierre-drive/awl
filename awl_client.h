@@ -20,6 +20,8 @@
 void create_notify( struct wl_listener *listener, void *data );
 void create_popup( struct wl_listener *listener, void *data );
 void create_decoration( struct wl_listener *listener, void *data );
+/** xdg-toplevel-tag's set_tag: keeps the tag in :c:member:`Client.xdg_tag` */
+void set_xdg_tag( struct wl_listener *listener, void *data );
 void urgent( struct wl_listener *listener, void *data );
 /** a new xdg-activation token of awl's own, for a client to activate a
  * window with because the user asked (a notification's action): such a

@@ -23,8 +23,6 @@
 
 /** listens to E with L, calling H */
 #define LISTEN(E, L, H)         wl_signal_add((E), ((L)->notify = (H), (L)))
-/** the same with a listener of its own, which H frees */
-#define LISTEN_STATIC(E, H)     do { struct wl_listener *_l = calloc_or_die(1, sizeof*_l); _l->notify = (H); wl_signal_add((E), _l); } while (0)
 /** loops over srv's monitors, the newest first, with the caller's Monitor \*m */
 #define FOR_EACH_MON(m, srv)    for (Monitor **m##_at = (srv)->out.mons; \
                                      m##_at < (srv)->out.mons + (srv)->out.nmons && ((m) = *m##_at); m##_at++)
@@ -257,6 +255,7 @@ typedef struct awl_server_t {
         struct wl_listener new_xdg_toplevel;
         struct wl_listener new_xdg_popup;
         struct wl_listener new_xdg_decoration;
+        struct wl_listener set_xdg_tag;
         struct wl_listener new_layer_surface;
         struct wl_listener output_mgr_apply;
         struct wl_listener output_mgr_test;
