@@ -1,3 +1,5 @@
+#include <float.h>
+
 #include "awl_layout.h"
 #include "awl_bar.h"
 #include "awl_client.h"
@@ -51,53 +53,77 @@ void arrange( awl_server_t *srv, Monitor *m ) {
     border_clock(srv);
 }
 
+/** where cell i of n begins in a length len: integer edges, so the cells fill len without gaps */
+static int grid_edge( unsigned i, unsigned n, int len ) {
+    return (int)((long long)i * len / n);
+}
+
 void gapless_grid( awl_server_t *srv, Monitor *m ) {
-    unsigned int n = 0, i = 0, cols;
-    Client *c;
-
+    unsigned L = 0;
+    Client *c = NULL;
     wl_list_for_each(c, &srv->clients.list, link)
-        if (VISIBLE_ON_ACTIVE(c, m) && !c->is_floating && !c->is_maximized && !c->is_fullscreen)
-            n++;
-    if (n == 0)
-        return;
+        if (VISIBLE_ON_ACTIVE(c, m) && !c->is_floating && !c->is_maximized && !c->is_fullscreen) L++;
+    if (!L) return;
 
-    /* grid dimensions */
-    for (cols = 0; cols <= (n / 2); cols++) {
-        if ((cols * cols) >= n)
-            break;
+    float a_optimal = 16.f/10.f;
+    float W = m->w.width, H = m->w.height;
+    float M = sqrtf((float)L/W*H*a_optimal);
+    unsigned Mi = roundf(M);   Mi = MAX(Mi,1);
+    unsigned Ni = roundf(L/M); Ni = MAX(Ni,1);
+
+    if ((Mi*Ni) < L) {
+        float w = W/(float)Ni, h = H/(float)Mi;
+        unsigned Madd = 0; while (((Mi+Madd)*Ni) < L) Madd++;
+        float aM = w/(H/(float)(Mi+Madd));
+        unsigned Nadd = 0; while ((Mi*(Ni+Nadd)) < L) Nadd++;
+        float aN = (W/(float)(Ni+Nadd))/h;
+        if (fabsf(aM-a_optimal) < fabsf(aN-a_optimal)) Mi += Madd;
+        else                                           Ni += Nadd;
+    } else { // make sure we have the minimal values
+        while (((Mi-1)*Ni) >= L) Mi--;
+        while (((Ni-1)*Mi) >= L) Ni--;
+    }
+    // now we know the grid (N: cols, M: rows), Mi, Ni <= L. Do we do a balanced
+    // fill of cols or rows?
+
+    // first try: M division, the rows hold L/Mi clients, the last L%Mi one more
+    unsigned Mcounts[Mi]; for (unsigned row=0; row<Mi; ++row) Mcounts[row] = L/Mi + (row >= Mi-L%Mi);
+    float aM_min = FLT_MAX, aM_max = 0.0;
+    for (unsigned row=0; row<Mi; ++row) {
+        float a = (W/(float)Mcounts[row]) / (H/(float)Mi);
+        aM_min = MIN(aM_min, a);
+        aM_max = MAX(aM_max, a);
     }
 
-    if (n == 5) { /* set layout against the general calculation: not 1:2:2, but 2:3 */
-        cols = 2;
+    // second try: N division, the cols hold L/Ni clients, the last L%Ni one more
+    unsigned Ncounts[Ni]; for (unsigned col=0; col<Ni; ++col) Ncounts[col] = L/Ni + (col >= Ni-L%Ni);
+    float aN_min = FLT_MAX, aN_max = 0.0;
+    for (unsigned col=0; col<Ni; ++col) {
+        float a = (W/(float)Ni) / (H/(float)Ncounts[col]);
+        aN_min = MIN(aN_min, a);
+        aN_max = MAX(aN_max, a);
     }
 
-    /* widescreen is better if 3 columns */
-    if (n >= 3 && n <= 6 && (m->w.width / m->w.height) > 1) {
-        cols = 3;
-    }
+    bool use_Ndiv = (fabsf(aN_min-a_optimal)+fabsf(aN_max-a_optimal)) <
+                    (fabsf(aM_min-a_optimal)+fabsf(aM_max-a_optimal));
 
-    unsigned int rows = n / cols;
-
-    /* window geometries */
-    unsigned int cw = cols ? (unsigned int)(m->w.width / cols) : (unsigned int)(m->w.width);
-    unsigned int cn = 0; /* current column number */
-    unsigned int rn = 0; /* current row number */
+    // lines: the cols (N division) or rows (M division); a client's cell is
+    // its place in its line. Clients fill a line before the next.
+    unsigned nlines = use_Ndiv ? Ni : Mi;
+    const unsigned *counts = use_Ndiv ? Ncounts : Mcounts;
+    int along  = use_Ndiv ? m->w.height : m->w.width,  // a line's length
+        across = use_Ndiv ? m->w.width : m->w.height;  // shared by the lines
+    unsigned line = 0, cell = 0;
     wl_list_for_each(c, &srv->clients.list, link) {
         if (!VISIBLE_ON_ACTIVE(c, m) || c->is_floating || c->is_maximized || c->is_fullscreen)
             continue;
-
-        if ((i / rows + 1) > (cols - n % cols))
-            rows = n / cols + 1;
-        unsigned int ch = rows ? (unsigned int)(m->w.height / rows) : (unsigned int)(m->w.height);
-        unsigned int cx = m->w.x + cn * cw;
-        unsigned int cy = m->w.y + rn * ch;
-        resize(srv, c, (struct wlr_box) { cx, cy, cw, ch}, 0);
-        rn++;
-        if (rn >= rows) {
-            rn = 0;
-            cn++;
-        }
-        i++;
+        int a0 = grid_edge(cell, counts[line], along), a1 = grid_edge(cell+1, counts[line], along),
+            b0 = grid_edge(line, nlines, across),      b1 = grid_edge(line+1, nlines, across);
+        struct wlr_box box = use_Ndiv
+            ? (struct wlr_box){ .x = m->w.x + b0, .y = m->w.y + a0, .width = b1 - b0, .height = a1 - a0 }
+            : (struct wlr_box){ .x = m->w.x + a0, .y = m->w.y + b0, .width = a1 - a0, .height = b1 - b0 };
+        resize(srv, c, box, 0);
+        if (++cell == counts[line]) { cell = 0; line++; }
     }
 }
 
