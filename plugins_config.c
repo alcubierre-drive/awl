@@ -156,7 +156,7 @@ static const Rule rules[] = {
     { "org.gnome.Evolution",NULL,     1<<8,         0,           -1,   0,   0, 0, 0, 0, 0, NULL },
     { "evolution-alarm-notify", NULL, 1<<8,         1,           -1,   0,   0, 0, 0, 0, 0, NULL },
     { "org.pulseaudio.pavucontrol","Volume Control",0,1,         -1,   0,   0, 0, 0, 0, 0, NULL },
-    { "kitty",            NULL,       0,            1,           -1,-1000,-600,1,.3, 0, 0, "floating" },
+    { "kitty",            NULL,       0,            1,           -1,-1000,-600,1, 0, 0, 0, "floating" },
     // { "kitty",            NULL,       0,            0,           -1,   0,   0, 0, 0, 0 },
 };
 
@@ -221,7 +221,8 @@ static const EnvVar environment[] = {
 
 /* commands */
 static const char *const term_cmd[] = { "kitty", "-d", "$HOME", NULL };
-static const char *const fterm_cmd[] = { "kitty", "--os-window-tag", "floating", "-d", "$HOME", NULL };
+static const char *const fterm_cmd[] = { "kitty", "--os-window-tag", "floating",
+    "-d", "$HOME", "-o", "background_opacity=0.4", NULL };
 static const char *const launcher_terminal[] = { "kitty", NULL };
 static const char *const hyprcopy[] = { "hyprcopy", NULL };
 static const char *const wdisplays[] = { "wdisplays", NULL };

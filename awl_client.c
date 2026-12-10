@@ -895,9 +895,6 @@ void resize( awl_server_t *srv, Client *c, struct wlr_box geo, int interact ) {
 
     struct wlr_box *bbox = interact ? &srv->out.screen_geom : &c->mon->w;
 
-    int old_width = c->geom.width;
-    int old_height = c->geom.height;
-
     client_set_bounds(c, geo.width, geo.height);
     c->geom = geo;
     apply_bounds(c, bbox);
@@ -913,8 +910,9 @@ void resize( awl_server_t *srv, Client *c, struct wlr_box geo, int interact ) {
      * redrawn frame of a client with c->blur set); only touch the blur
      * node's size when it actually changed, otherwise scenefx redoes its
      * blur-region/damage bookkeeping every single frame for no reason,
-     * which is visible as flicker. */
-    if (c->blur && (c->geom.width != old_width || c->geom.height != old_height)) {
+     * which is visible as flicker. Compared with the blur's own size, as
+     * callers like maximize() set c->geom before calling resize(). */
+    if (c->blur && (c->geom.width != c->blur->width || c->geom.height != c->blur->height)) {
         wlr_scene_blur_set_size(c->blur, c->geom.width, c->geom.height);
     }
     wlr_scene_rect_set_size(c->border[0], c->geom.width, c->bw);
