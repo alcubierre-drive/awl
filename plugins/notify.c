@@ -178,6 +178,7 @@ static awl_notif_look_t look_filled( const awl_notify_t* ns, awl_notif_look_t l,
     AWL_FILL( l.frame, u.frame );
     AWL_FILL( l.progress, AWL_OR( k->notify_progress, l.frame.v ) );
     AWL_FILL( l.over_color, k->bad );
+    AWL_FILL( l.image, l.fg.v );
     AWL_FILL( l.frame_width, ns->p->config.popup.border_width );
     return l;
 }
@@ -450,8 +451,9 @@ static void paint_title( note_t* n, pixman_image_t* pix, int x0, int y0, uint32_
 }
 
 /** the image centered in its square: scaled if it came at another size
- * (until the right one comes), a symbolic one's shape in fg */
-static void paint_image( const note_t* n, pixman_image_t* pix, int x0, int y0, uint32_t fg ) {
+ * (until the right one comes), a symbolic one's shape in look.image */
+static void paint_image( const note_t* n, pixman_image_t* pix, int x0, int y0 ) {
+    const uint32_t fg = n->look.image.v;
     int iw = pixman_image_get_width( n->img ), ih = pixman_image_get_height( n->img );
     const int scaled = n->img_px > 0 && n->img_px != n->img_sz;
     if (scaled) {
@@ -484,7 +486,7 @@ static void paint( void* data, pixman_image_t* pix, struct fcft_font* font, floa
     note_t* n = data;
     const awl_config_t* c = &n->ns->p->config;
     const uint32_t fg = n->look.fg.v;
-    if (n->img) paint_image( n, pix, x0, y0, fg );
+    if (n->img) paint_image( n, pix, x0, y0 );
     if (n->sum_h) paint_title( n, pix, x0, y0, fg );
     if (n->body.len) paint_body( n, pix, x0, y0, fg );
     if (n->bar_h) {
@@ -926,13 +928,13 @@ int awl_notify_dnd( void ) {
     return AWL_HOST_CFG_GET( awl_host, DND_KEY, &v ) == AWL_DICT_OK && v.kind == AWL_DICT_KIND_NUM && v.num;
 }
 
-void awl_notify_set_dnd( awl_notify_t* ns, int on ) {
+void awl_notify_set_dnd( awl_notify_t* ns, int on, int osd ) {
     awl_dict_val_t v = AWL_DICT_NUM( !!on );
     if (on == awl_notify_dnd()) return;
     if (AWL_HOST_CFG_SET( awl_host, DND_KEY, v ) != AWL_DICT_OK) return;
     awl_log_printf( "notify: do-not-disturb %s\n", on ? "on" : "off" );
     if (ns) {
-        awl_osd_dnd( ns->p->osd, on );
+        if (osd) awl_osd_dnd( ns->p->osd, on );
         restack( ns );
         awl_notify_menu_changed( ns->menu );
     }

@@ -1021,6 +1021,8 @@ void change_border_width( awl_server_t *srv, const Arg *arg ) {
     Client* sel = focus_top(srv, srv->out.sel_mon);
     if (sel && !sel->is_fullscreen) {
         sel->bw += arg->i;
+        sel->bw = MAX(sel->bw,0);
+        sel->bw = MIN(sel->bw,512);
         arrange(srv, srv->out.sel_mon);
     }
 }

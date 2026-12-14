@@ -15,6 +15,7 @@
 #include "awl_popup.h"
 #include "awl_process.h"
 #include "awl_screensaver.h"
+#include "awl_ipc.h"
 #include "awl_wallpaper.h"
 #include "awl_trayapp_env.h"
 #include <limits.h>
@@ -251,6 +252,12 @@ void config_apply( awl_server_t *srv ) {
     wlr_log_setup(srv);
     input_configure(srv);
     awl_screensaver_configure(srv);
+    if (srv->cfg->ipc && !srv->ipc) {
+        srv->ipc = awl_ipc_start(srv);
+    } else if (!srv->cfg->ipc && srv->ipc) {
+        awl_ipc_stop(srv->ipc);
+        srv->ipc = NULL;
+    }
     tags_configure(srv);
     bar_configure(srv);
     clients_configure(srv);

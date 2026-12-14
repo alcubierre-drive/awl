@@ -21,6 +21,7 @@
 #include "awl_sni.h"
 #include "awl_notifications.h"
 #include "awl_screensaver.h"
+#include "awl_ipc.h"
 #include "awl_spawn.h"
 #ifdef AWL_TEST
 #include "awl_test.h"
@@ -113,6 +114,8 @@ void cleanup( awl_server_t *srv ) {
     srv->sni = NULL;
     awl_notifications_stop(srv);
     awl_screensaver_stop(srv);
+    awl_ipc_stop(srv->ipc);
+    srv->ipc = NULL;
     awl_tray_app_cleanup(srv->proc);
     /* while their display is still there: the session's services are
      * told to stop before they lose it */
@@ -557,7 +560,7 @@ void setup( awl_server_t *srv ) {
     lock_init(srv);
     /* before the plugins: their tray widget asks it for the items */
     srv->sni = awl_sni_watcher_start(srv->event_loop);
-    awl_notifications_start(srv, srv->event_loop, awl_plugins_notifications_changed,
+    awl_notifications_start(srv, awl_plugins_notifications_changed,
             awl_plugins_notification_action);
     awl_plugins_load(srv, 0, srv->cfg_dict);
     config_use(srv);

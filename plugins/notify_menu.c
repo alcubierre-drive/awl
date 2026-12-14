@@ -416,7 +416,7 @@ static void click( awl_window_t* win, int row, int col, uint32_t button, void* d
     /* each case returns right after: what it calls may rebuild the rows */
     switch (r->kind) {
     case ROW_DND:
-        if (button == BTN_LEFT) awl_notify_set_dnd( mn->ns, !awl_notify_dnd() );
+        if (button == BTN_LEFT) awl_notify_set_dnd( mn->ns, !awl_notify_dnd(), 1 );
         return;
     case ROW_ALL:
         if (button == BTN_LEFT) awl_notify_dismiss_all( mn->ns );

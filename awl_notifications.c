@@ -832,17 +832,17 @@ static const awl_bus_ops_t ops = {
     .dropped = dropped,
 };
 
-int awl_notifications_start( awl_server_t* srv, struct wl_event_loop* loop, void (*changed)( awl_process_t* proc ),
+int awl_notifications_start( awl_server_t* srv, void (*changed)( awl_process_t* proc ),
                             void (*action)( awl_process_t* proc, uint32_t id, const char* key ) ) {
     if (srv->notifs) return 0;
     awl_notifs_t* N = srv->notifs = calloc_or_die( 1, sizeof(*N) );
     N->next_id = 1;
-    N->loop = loop;
+    N->loop = srv->event_loop;
     N->changed = changed;
     N->action = action;
     N->proc = srv->proc;
     N->last_activity = awl_now_ms();
-    if (!(N->conn = awl_bus_start( loop, &ops, srv ))) {
+    if (!(N->conn = awl_bus_start( N->loop, &ops, srv ))) {
         N->loop = NULL;
         return -1;
     }

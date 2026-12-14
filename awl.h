@@ -467,6 +467,9 @@ typedef struct awl_config_t {
     /** org.freedesktop.ScreenSaver's Inhibit on the session bus inhibits
      * idle, visible or not (awl_screensaver.h) */
     bool screensaver_inhibit:1;
+    /** other programs run :c:macro:`AWL_ACTIONS` with org.awl's Action on the
+     * session bus (awl_ipc.h) */
+    bool ipc:1;
     /** clients of a process of this name (``/proc/PID/comm``) see one
      * output only: the one focused when they first look
      * (:c:func:`output_global_filter`); Zoom offers to annotate a shared

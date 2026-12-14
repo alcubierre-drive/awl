@@ -51,6 +51,9 @@ struct awl_osd {
     bool wallpaper_due;
     /** the backlight daemon's automatic updates, as the last redraw found them */
     bool automatic;
+    /** ms: until then the brightness goes out only as asked for
+     * (:c:func:`awl_osd_brightness_hush`) */
+    long long hushed;
 };
 
 /** k's value and what goes with it in one number; -1 not known */
@@ -205,6 +208,7 @@ static void unasked( awl_osd_t* o, kind_t k, long long now ) {
     w->seen = s;
     w->switches = sw;
     if (watching( w, now ) || s < 0 || seen < 0) return;
+    if (k == OSD_BRIGHTNESS && now < o->hushed) return;
     if (k == OSD_BRIGHTNESS && (o->guess >= 0 || brightness_looks( s ) == brightness_looks( seen ))) return;
     if (s == seen && !switched) return;
     const char* l = label( o, k, switched );
@@ -236,7 +240,7 @@ void awl_osd_redraw( awl_osd_t* o ) {
      * its bar in colors.bad */
     const bool automatic = o->p->backlight && atomic_load( &o->p->backlight->enabled );
     const long long b = state( o, OSD_BRIGHTNESS );
-    if (o->automatic && !automatic && b >= 0) {
+    if (o->automatic && !automatic && b >= 0 && now >= o->hushed) {
         awl_notif_send_t n = notif( o, OSD_BRIGHTNESS, b, NULL );
         AWL_SET( n.look.progress, o->p->plugin_config.colors.bad );
         awl_notify_send( &n );
@@ -352,10 +356,14 @@ void awl_osd_wallpaper_taken( awl_osd_t* o ) {
     awl_osd_wallpaper( o );
 }
 
-/** text alone, centered, icon beside it (NULL, "": none), as the
- * notification tag */
-static void text_osd( const awl_osd_t* o, const char* tag, const char* text, const char* icon ) {
+void awl_osd_brightness_hush( awl_osd_t* o ) {
+    if (o) o->hushed = awl_now_ms() + WATCH_MS;
+}
+
+void awl_osd_text( awl_osd_t* o, const char* tag, const char* text, const char* icon, int dim ) {
+    if (!o) return;
     awl_notif_send_t n = base( o );
+    if (dim) AWL_SET( n.look.image, o->p->config.colors.popup_dim );
     n.tag = tag;
     n.summary = text;
     n.image = icon && *icon ? icon : NULL;
@@ -364,14 +372,14 @@ static void text_osd( const awl_osd_t* o, const char* tag, const char* text, con
 
 void awl_osd_desktop( awl_osd_t* o, const char* text ) {
     if (!o) return;
-    text_osd( o, "osd-desktop", text, CFG->desktop_icon );
+    awl_osd_text( o, "osd-desktop", text, CFG->desktop_icon, 0 );
 }
 
 void awl_osd_dnd( awl_osd_t* o, int on ) {
     if (!o) return;
     const awl_plugin_config_t* pc = &o->p->plugin_config;
-    text_osd( o, "osd-dnd", on ? "Do not disturb" : "Notifications enabled",
-              on ? pc->notify.bell_icon_dnd : pc->notify.bell_icon );
+    awl_osd_text( o, "osd-dnd", on ? "Do not disturb" : "Notifications enabled",
+              on ? pc->notify.bell_icon_dnd : pc->notify.bell_icon, 0 );
 }
 
 void awl_osd_idle_inhibit( awl_osd_t* o, awl_idle_mode_t mode ) {
@@ -379,5 +387,5 @@ void awl_osd_idle_inhibit( awl_osd_t* o, awl_idle_mode_t mode ) {
     static const char* const texts[AWL_IDLE_MODES] = { "Idle inhibit on", "Idle inhibit off", "Idle off" };
     const char* const icons[AWL_IDLE_MODES] = { CFG->idle_icons.inhibitors, CFG->idle_icons.always,
             CFG->idle_icons.never };
-    text_osd( o, "osd-idle-inhibit", texts[mode], icons[mode] );
+    awl_osd_text( o, "osd-idle-inhibit", texts[mode], icons[mode], 0 );
 }

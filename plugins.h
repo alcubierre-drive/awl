@@ -454,6 +454,10 @@ void awl_speaker_mute_toggle( awl_plugin_data_t* p );
  * it isn't running; the osd's notification shows the expected value at once
  * and corrects it if the daemon's differs. Main thread, returns at once. */
 void awl_brightness_adjust( awl_plugin_data_t* p, float delta );
+/** plugins.c: switches the backlight daemon's automatic updates on or off
+ * (:c:func:`backlight_toggle`); without osd, the OSD keeps quiet about what
+ * follows (:c:func:`awl_osd_brightness_hush`). Main thread. */
+void awl_backlight_toggle( awl_plugin_data_t* p, int osd );
 /** plugins.c: the next :c:enum:`awl_idle_mode` (:c:func:`toggle_idle_inhibit`);
  * the osd's notification follows */
 void awl_idle_inhibit_toggle( awl_plugin_data_t* p );
@@ -509,6 +513,8 @@ void awl_plugin_config_fill_defaults( awl_plugin_config_t* p, const awl_config_t
  * config (:c:member:`awl_plugin_data_t.config`), awl's defaults if p is NULL
  * (the plugins don't run) */
 void awl_config_fill( const awl_plugin_data_t* p, awl_config_t* c );
+/** plugins_config.c: :c:member:`awl_plugin_api_t.ipc_action`'s */
+int awl_config_ipc_action( awl_server_t* srv, const char* name, const char* arg );
 
 /* ---- what the popup windows share ---- */
 

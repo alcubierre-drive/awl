@@ -120,6 +120,7 @@ struct awl_desktop;
 struct awl_sni_watcher;
 struct awl_notifs;
 struct awl_screensaver;
+struct awl_ipc;
 struct awl_capture;
 
 /** The popups, awl_popup.c's */
@@ -231,6 +232,9 @@ typedef struct awl_server_t {
      * :c:member:`awl_config_t.screensaver_inhibit` says so
      * (:c:func:`awl_screensaver_configure`) */
     struct awl_screensaver *screensaver;
+    /** awl_ipc.c's: org.awl, while :c:member:`awl_config_t.ipc` says so
+     * (config_apply()) */
+    struct awl_ipc *ipc;
     /** awl_capture.c's: the library's pointer grab and its mark, the
      * clipboard's writers; made with the first grab or clipboard, freed by
      * :c:func:`capture_fini` */

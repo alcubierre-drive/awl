@@ -41,6 +41,11 @@ void awl_osd_volume( awl_osd_t* o );
  * looks different. Without a value to start from, it waits for the daemon
  * as the volume does. */
 void awl_osd_brightness( awl_osd_t* o, float delta );
+/** the automatic brightness was just switched on or off without an OSD
+ * (:c:func:`awl_backlight_toggle`): for a while (as long as an ask's answer
+ * is waited for), neither its switching off nor a brightness change nobody
+ * asked for (its ``Update()``) goes out */
+void awl_osd_brightness_hush( awl_osd_t* o );
 /** :c:member:`awl_plugin_api_t.redraw`: sends what changed in answer to the asks,
  * corrects the brightness's guess, and sends a change nobody here asked for
  * by its cause */
@@ -59,6 +64,10 @@ void awl_osd_wallpaper_ask( awl_osd_t* o );
 /** awl took a wallpaper (:c:member:`awl_plugin_api_t.wallpaper_take`): shows it if a
  * change was asked for and all asked for are done */
 void awl_osd_wallpaper_taken( awl_osd_t* o );
+/** text alone, centered, icon beside it (NULL, "": none; if dim and
+ * symbolic, in :c:member:`colors.popup_dim <awl_colors_t.popup_dim>`), replacing the last of the same
+ * notification tag */
+void awl_osd_text( awl_osd_t* o, const char* tag, const char* text, const char* icon, int dim );
 /** the desktop files' text alone, centered, :c:member:`osd.desktop_icon <awl_plugin_config_t.osd.desktop_icon>` beside it */
 void awl_osd_desktop( awl_osd_t* o, const char* text );
 /** do-not-disturb was turned on or off (:c:func:`awl_notify_set_dnd`): "Do not

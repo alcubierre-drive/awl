@@ -336,6 +336,12 @@ void awl_brightness_adjust( awl_plugin_data_t* p, float delta ) {
     awl_osd_brightness( p->osd, delta );
 }
 
+void awl_backlight_toggle( awl_plugin_data_t* p, int osd ) {
+    if (!p || !p->backlight) return;
+    backlight_toggle( p->backlight );
+    if (!osd) awl_osd_brightness_hush( p->osd );
+}
+
 void awl_idle_inhibit_toggle( awl_plugin_data_t* p ) {
     awl_host->actions->toggle_idle_inhibit( awl_host->srv, &(Arg){ .i = -1 } );
     if (p) awl_osd_idle_inhibit( p->osd, awl_host->idle_mode( awl_host->srv ) );
@@ -453,6 +459,7 @@ static const awl_plugin_api_t api = {
     .config = api_config,
     .notifications_changed = api_notifications_changed,
     .notification_action = api_notification_action,
+    .ipc_action = awl_config_ipc_action,
     .redraw = api_redraw,
 };
 

@@ -1818,7 +1818,7 @@ static void backlightwidget_click( widget_t* w, uint32_t x, int button, uint32_t
     if (button == BTN_LEFT)
         backlight_update( P->backlight );
     else
-        backlight_toggle( P->backlight );
+        awl_backlight_toggle( P, 1 );
 }
 
 static void backlightwidget_scroll( widget_t* w, uint32_t x, int amount, uint32_t mods ) {
@@ -1919,7 +1919,7 @@ static void notifywidget_click( widget_t* w, uint32_t x, int button, uint32_t mo
         float center = (float)w->x + (float)w->width / 2.0f;
         awl_notify_menu_toggle( awl_notify_menu( P->notify ), w->bar->m, (int)(center / w->bar->scale + 0.5f) );
     } else if (button == BTN_LEFT) {
-        awl_notify_set_dnd( P->notify, !awl_notify_dnd() );
+        awl_notify_set_dnd( P->notify, !awl_notify_dnd(), 1 );
     } else if (button == BTN_MIDDLE) {
         awl_notify_dismiss_all( P->notify );
     }

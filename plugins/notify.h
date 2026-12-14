@@ -62,8 +62,8 @@ void awl_notify_changed( awl_notify_t* ns );
 /** whether do-not-disturb is on (the config dictionary's, awl's) */
 int awl_notify_dnd( void );
 /** turns do-not-disturb on or off: the windows and the menu follow, an OSD
- * tells (:c:func:`awl_osd_dnd`) */
-void awl_notify_set_dnd( awl_notify_t* ns, int on );
+ * tells (:c:func:`awl_osd_dnd`) if osd */
+void awl_notify_set_dnd( awl_notify_t* ns, int on, int osd );
 /** closes every open notification, as the user's dismissal */
 void awl_notify_dismiss_all( awl_notify_t* ns );
 /** how many notifications are open, how many of them critical into

@@ -52,6 +52,9 @@ void awl_plugins_notifications_changed( awl_process_t* proc );
 /** :c:member:`awl_plugin_api_t.notification_action`, if a library is loaded */
 void awl_plugins_notification_action( awl_process_t* proc, uint32_t id, const char* key );
 
+/** :c:member:`awl_plugin_api_t.ipc_action`, if a library is loaded; else 0 */
+int awl_plugins_ipc_action( awl_server_t* srv, const char* name, const char* arg );
+
 /** :c:member:`awl_plugin_api_t.redraw`, if a library is loaded */
 void awl_plugins_redraw( awl_process_t* proc );
 

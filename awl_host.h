@@ -114,6 +114,9 @@ typedef struct awl_notif_look_t {
     int over;
     /** :c:member:`~awl_notif_look_t.over`'s color */
     awl_opt_color_t over_color;
+    /** a symbolic image's color (unset: the text's,
+     * :c:member:`~awl_notif_look_t.fg`) */
+    awl_opt_color_t image;
     /** logical pixels: the frame's width (0: none; unset: the popups',
      * :c:member:`awl_config_t.popup`) */
     awl_opt_int_t frame_width;

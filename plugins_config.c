@@ -24,6 +24,7 @@
 #include "plugins/logind.h"
 #include "plugins/screenshot.h"
 #include "plugins/notify.h"
+#include "plugins/osd.h"
 
 #define AWL_ACTION_REGISTER( name ) \
     void AWL_ACTION( name )( awl_server_t* srv, const Arg* arg ) { awl_host->actions->name( srv, arg ); }
@@ -41,11 +42,36 @@ static void AWL_ACTION( idle_inhibit_toggle )( awl_server_t* srv, const Arg* arg
     awl_idle_inhibit_toggle( awl_plugin_get() );
 }
 
+/** idle inhibit off + auto backlight off + do not disturb ("movie mode"),
+ * and back; one OSD for all three */
+static void AWL_ACTION( movie_mode )( awl_server_t* srv, const Arg* arg ) {
+    (void)arg;
+    awl_plugin_data_t* p = awl_plugin_get();
+    if (!p) return;
+    typedef struct { int8_t idle:5; bool on:1, dnd:1, back:1; } movie_mode_t;
+    static movie_mode_t prev = {0};
+    if (!prev.on) {
+        prev.dnd = !!awl_notify_dnd();
+        awl_notify_set_dnd(p->notify, 1, 0);
+        prev.back = p->backlight && atomic_load(&p->backlight->enabled);
+        if (prev.back) awl_backlight_toggle(p, 0);
+        prev.idle = awl_host->idle_mode(srv);
+        awl_host->actions->toggle_idle_inhibit(srv, &(Arg){.i=AWL_IDLE_NEVER});
+    } else {
+        awl_notify_set_dnd(p->notify, prev.dnd, 0);
+        if (prev.back && !atomic_load(&p->backlight->enabled)) awl_backlight_toggle(p, 0);
+        awl_host->actions->toggle_idle_inhibit(srv, &(Arg){.i=prev.idle});
+    }
+    prev.on = !prev.on;
+    awl_osd_text(p->osd, "osd-movie-mode", prev.on ? "Movie mode on" : "Movie mode off",
+                 "video-x-generic-symbolic;video-x-generic", !prev.on);
+}
+
 /** toggles do not disturb from the keyboard; with the OSD */
 static void AWL_ACTION( dnd_toggle )( awl_server_t* srv, const Arg* arg ) {
     (void)srv; (void)arg;
     awl_plugin_data_t* p = awl_plugin_get();
-    if (p) awl_notify_set_dnd( p->notify, !awl_notify_dnd() );
+    if (p) awl_notify_set_dnd( p->notify, !awl_notify_dnd(), 1 );
 }
 
 /** the notifications' config popup (:c:func:`awl_notify_config`) */
@@ -70,9 +96,8 @@ static void AWL_ACTION( screenshot )( awl_server_t* srv, const Arg* arg ) {
 
 /** switches the backlight daemon's automatic updates on or off (:c:func:`backlight_toggle`) */
 static void AWL_ACTION( backlighttoggle )( awl_server_t* srv, const Arg* arg ) {
-    awl_plugin_data_t* p = awl_plugin_get();
     (void)srv; (void)arg;
-    if (p) backlight_toggle( p->backlight );
+    awl_backlight_toggle( awl_plugin_get(), 1 );
 }
 
 /** forces an automatic backlight update (:c:func:`backlight_update`) */
@@ -123,6 +148,38 @@ static void AWL_ACTION( suspend )( awl_server_t* srv, const Arg* arg ) {
 static void AWL_ACTION( move_to_monitor_follow )( awl_server_t* srv, const Arg* arg ) {
     AWL_ACTION(move_to_monitor)(srv, arg);
     AWL_ACTION(focus_monitor)(srv, arg);
+}
+
+#define IPC( name, type ) { #name, AWL_ACTION( name ), type }
+/** what org.awl's Action runs here (:c:func:`awl_config_ipc_action`): the
+ * library's actions, and awl's that don't read an int, with how arg is read:
+ * 'i' atoi, 'f' atof, 's' as it is, 'c' a command for /bin/sh -c */
+static const struct {
+    const char* name;
+    void (*func)( awl_server_t* srv, const Arg* arg );
+    char type;
+} ipc_actions[] = {
+    IPC( backlighttoggle, 'i' ), IPC( backlightupdate, 'i' ), IPC( brightness, 'f' ),
+    IPC( dnd_toggle, 'i' ), IPC( idle_inhibit_toggle, 'i' ), IPC( launcher, 'i' ),
+    IPC( micmute, 'i' ), IPC( move_to_monitor_follow, 'i' ), IPC( notifyconfig, 'i' ),
+    IPC( output_profile, 's' ), IPC( screenshot, 'i' ), IPC( set_master_factor, 'f' ),
+    IPC( spawn, 'c' ), IPC( speakermute, 'i' ), IPC( suspend, 'i' ), IPC( volume, 'f' ),
+    IPC( volumemute, 'i' ), IPC( movie_mode, 'i' ),
+};
+#undef IPC
+
+int awl_config_ipc_action( awl_server_t* srv, const char* name, const char* arg ) {
+    for (size_t i = 0; i < LENGTH(ipc_actions); i++) {
+        if (strcmp( ipc_actions[i].name, name )) continue;
+        switch (ipc_actions[i].type) {
+        case 'i': ipc_actions[i].func( srv, &(Arg){ .i = atoi( arg ) } ); break;
+        case 'f': ipc_actions[i].func( srv, &(Arg){ .f = (float)atof( arg ) } ); break;
+        case 's': ipc_actions[i].func( srv, &(Arg){ .v = arg } ); break;
+        default: ipc_actions[i].func( srv, &(Arg)SHCMD( arg ) ); break;
+        }
+        return 1;
+    }
+    return 0;
 }
 
 /* ======================================================================
@@ -256,6 +313,7 @@ static const Key keys[] = {
     { MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_K,         AWL_ACTION(move_stack),         {.i = -1} },
     { MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_I,         AWL_ACTION(idle_inhibit_toggle),{0} },
     { MODKEY|WLR_MODIFIER_SHIFT|WLR_MODIFIER_CTRL,XKB_KEY_I,AWL_ACTION(dnd_toggle), {0} },
+    { MODKEY|WLR_MODIFIER_CTRL,  XKB_KEY_i,         AWL_ACTION(movie_mode),         {0} },
     { MODKEY,                    XKB_KEY_h,         AWL_ACTION(set_master_factor),  {.f = -0.05f} },
     { MODKEY,                    XKB_KEY_l,         AWL_ACTION(set_master_factor),  {.f = +0.05f} },
     { MODKEY,                    XKB_KEY_Tab,       AWL_ACTION(view),               {0} },
@@ -355,6 +413,8 @@ static void configure( awl_config_t *c, awl_plugin_config_t *p ) {
     /* apps' org.freedesktop.ScreenSaver Inhibit (players, browsers, GTK
      * apps through the portal) holds it off */
     c->screensaver_inhibit = 1;
+    /* scripts run actions: busctl --user call org.awl /org/awl org.awl Action ss view 4 */
+    c->ipc = 1;
     // Zoom annotates a shared screen only if it sees just one. But the
     // annotations break with this setting; unrecoverable...
     // c->single_output_process = "zoom";
