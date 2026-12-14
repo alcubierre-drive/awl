@@ -831,11 +831,7 @@ static void border_clock_mon( awl_server_t *srv, Monitor *m, int show ) {
 void border_clock_mode( awl_server_t *srv, const Arg *arg ) {
     int cur = srv->clients.clock_mode_set ? srv->clients.clock_mode
             : (int)srv->cfg->border_clock.mode;
-    int mode = arg->i < 0 ? (cur + 1) % (BorderClockScreen + 1) : arg->i;
-
-    if (mode > BorderClockScreen)
-        return;
-    srv->clients.clock_mode = mode;
+    srv->clients.clock_mode = (arg->i < 0 ? (cur + 1) : arg->i) % BORDER_CLOCK_COUNT;
     srv->clients.clock_mode_set = 1;
     border_clock(srv);
 }
@@ -1020,9 +1016,7 @@ void toggle_border( awl_server_t *srv, const Arg *arg ) {
 void change_border_width( awl_server_t *srv, const Arg *arg ) {
     Client* sel = focus_top(srv, srv->out.sel_mon);
     if (sel && !sel->is_fullscreen) {
-        sel->bw += arg->i;
-        sel->bw = MAX(sel->bw,0);
-        sel->bw = MIN(sel->bw,512);
+        sel->bw = MIN(MAX((int)sel->bw + arg->i, 0), AWL_MAX_BORDER_WIDTH);
         arrange(srv, srv->out.sel_mon);
     }
 }

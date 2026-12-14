@@ -365,14 +365,14 @@ static bool start_awlock( awl_server_t *srv, const char *const *argv ) {
 }
 #endif
 
-/** Starts :c:member:`cfg->lock.locker <awl_config_t.lock.locker>`, unless a lock is in place (a locker holds
- * it) or the one started last is still running and yet to lock. While
- * locked without a lock (the locker crashed), a new locker takes over;
- * awl starts one itself then too (:c:func:`lock_recover`). A locker that
- * doesn't lock within :c:macro:`LOCKER_START_MS` is stopped (:c:func:`locker_late`).
- * awlock, :c:macro:`AWL_LOCKER`, is part of awl: a fork of the lock helper
- * (awl_lockhelper.h), on a socket awl made its client of. Any other locker
- * is looked for in ``PATH``. */
+/** Starts :c:member:`cfg->lock.locker <awl_config_t.lock.locker>`, unless a
+ * lock is in place (a locker holds it) or the one started last is still running
+ * and yet to lock. While locked without a lock (the locker crashed), a new
+ * locker takes over; awl starts one itself then too (:c:func:`lock_recover`). A
+ * locker that doesn't lock within :c:macro:`LOCKER_START_MS` is stopped
+ * (:c:func:`locker_late`). awlock, :c:macro:`AWL_LOCKER`, is part of awl: a
+ * fork of the lock helper (awl_lockhelper.h), on a socket awl made its client
+ * of. Any other locker is looked for in ``PATH``. */
 void lock_screen( awl_server_t *srv, const Arg *arg ) {
     const char *const *argv = srv->cfg->lock.locker;
     (void)arg;

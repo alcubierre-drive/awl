@@ -223,8 +223,7 @@ void focus_monitor( awl_server_t *srv, const Arg *arg ) {
     Monitor *m = next_mon(srv, arg->i);
     /* next_mon() returns NULL when no monitor is enabled -- keep sel_mon as it
      * is rather than handing NULL to everything that dereferences it */
-    if (!m)
-        return;
+    if (!m) return;
     focus_client(srv, focus_top(srv, srv->out.sel_mon = m), 1);
 }
 
@@ -325,7 +324,9 @@ static void profile_refused( awl_server_t *srv, const char *name, const char *wh
     awl_notifications_send(srv, &n);
 }
 
-/** The output_profile action: applies the :c:type:`OutputProfile` named arg->v. */
+/** The output_profile action: applies the :c:type:`OutputProfile` named arg->v.
+ * This function is not available in the host IPC because it doesn't take an
+ * integer arg. */
 void output_profile( awl_server_t *srv, const Arg *arg ) {
     const char *name = arg->v;
     const OutputProfile *p = NULL;

@@ -556,6 +556,11 @@ typedef struct awl_host_t {
     int (*clipboard_set)( awl_server_t* srv, const char* mime, const void* data, size_t len );
 } awl_host_t;
 
+/** :c:member:`awl_host_t.cfg`'s key of :c:member:`awl_plugin_config_t.unsafe_ipc`,
+ * a number the library sets on each load; missing or no number: off. Never
+ * to be loaded from a file or set from outside awl (plugins/persistent.h,
+ * the IPC): whoever sets it may run anything */
+#define AWL_UNSAFE_IPC_KEY "unsafe_ipc"
 /** :c:func:`awl_dict_get` on :c:member:`awl_host_t.cfg`; valptr is an ``awl_dict_val_t*`` */
 #define AWL_HOST_CFG_GET( host, key, valptr ) \
     (host)->cfg.s_get( (host)->cfg.s, (key), (valptr) )

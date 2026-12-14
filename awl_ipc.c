@@ -7,6 +7,7 @@
 #include "awl_server.h"
 #include "awl_util.h"
 #include <stdlib.h>
+#include <string.h>
 #include <systemd/sd-bus.h>
 
 #define NAME  "org.awl"
@@ -29,13 +30,24 @@ struct awl_ipc {
     awl_dict_t* actions;
 };
 
+/** whether the library's config allows what anyone on the bus shouldn't
+ * do (:c:macro:`AWL_UNSAFE_IPC_KEY`) */
+static int unsafe_ipc( awl_server_t* srv ) {
+    awl_dict_val_t v = {0};
+    return awl_dict_get( srv->cfg_dict, AWL_UNSAFE_IPC_KEY, &v ) == AWL_DICT_OK
+        && v.kind == AWL_DICT_KIND_NUM && v.num;
+}
+
 /** Action(s name, s arg): the library's action, else awl's with
- * :c:member:`Arg.i` atoi(arg) */
+ * :c:member:`Arg.i` atoi(arg); plugin_restart (it loads what's on disk) only
+ * with :c:macro:`AWL_UNSAFE_IPC_KEY` */
 static int method_action( sd_bus_message* m, void* userdata, sd_bus_error* ret_error ) {
     awl_ipc_t* I = userdata;
     const char *name = NULL, *arg = NULL;
     int r = sd_bus_message_read( m, "ss", &name, &arg );
     if (r < 0) return r;
+    if (!strcmp( name, "plugin_restart" ) && !unsafe_ipc( I->srv ))
+        return sd_bus_error_setf( ret_error, SD_BUS_ERROR_ACCESS_DENIED, "%s needs unsafe_ipc", name );
     if (!awl_plugins_ipc_action( I->srv, name, arg )) {
         awl_dict_val_t v = {0};
         if (awl_dict_get( I->actions, name, &v ) != AWL_DICT_OK)

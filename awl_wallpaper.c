@@ -76,6 +76,7 @@ void wallpaper_next( awl_process_t *proc, WallpaperMode mode, int by_timer ) {
  * :c:enum:`WallpaperMode`; the timer's next or back: as the timer's mode
  * goes) */
 void wallpaper( awl_server_t *srv, const Arg *arg ) {
+    if (arg->i < 0 || arg->i > WallpaperTimerBack || arg->i == WallpaperModeCount) return;
     WallpaperMode mode = arg->i;
     wallpaper_mode_sync(srv);
     if (mode == WallpaperTimerNext)

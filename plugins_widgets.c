@@ -28,6 +28,7 @@ static void tagwidget_click( widget_t* w, uint32_t x, int button, uint32_t mods 
 static uint32_t layoutwidget_draw( widget_t* w, uint32_t x, pixman_image_t* pix );
 static void layoutwidget_scroll( widget_t* w, uint32_t x, int amount, uint32_t mods );
 static void layoutwidget_click( widget_t* w, uint32_t x, int button, uint32_t mods );
+static uint32_t unsafeipcwidget_draw( widget_t* w, uint32_t x, pixman_image_t* pix );
 
 static uint32_t taskbarwidget_draw( widget_t* w, uint32_t x, pixman_image_t* pix );
 static void taskbarwidget_scroll( widget_t* w, uint32_t x, int amount, uint32_t mods );
@@ -95,6 +96,9 @@ static void notifywidget_free( void* userdata );
  * (plugins/sysmon.h), the same way */
 #define SYSGROUP_HOVER .callback_hover = &sysgroup_hover, .hover_delay_ms = 100, \
                        .callback_leave = &sysgroup_leave, .leave_delay_ms = 150
+
+/** a meter's width, logical pixels (:c:func:`meter_width`) */
+#define METER_PX 3
 
 /** the usual padding, :c:member:`awl_plugin_config_t.widgets_padding` either side */
 #define PAD_DEFAULT .pad_left = AWL_PADDING_DEFAULT, .pad_right = AWL_PADDING_DEFAULT
@@ -209,6 +213,13 @@ void awl_widgets_create( awl_plugin_data_t* p, awl_bar_t* bar ) {
         .draw = &layoutwidget_draw,
         .callback_click = &layoutwidget_click,
         .callback_scroll = &layoutwidget_scroll,
+    };
+    /* no room of its own: over the layout widget's right edge */
+    bar->widgets_left[bar->n_widgets_left++] = (widget_t){
+        .bar = bar,
+        .plugins = p,
+        .pad_left = -METER_PX, .pad_right = 0,
+        .draw = &unsafeipcwidget_draw,
     };
 
     bar->center_widget = (widget_t){
@@ -406,6 +417,26 @@ static void cell_frame( const widget_t* w, pixman_image_t* pix, uint32_t x, int 
     pixman_image_fill_rectangles( PIXMAN_OP_SRC, pix, &c, 4, rects );
 }
 
+/** w's meter (the clock's seconds, :c:func:`unsafeipcwidget_draw`'s mark):
+ * :c:macro:`METER_PX` logical pixels, 2 at least */
+static int meter_width( const widget_t* w ) {
+    int mw = METER_PX * w->bar->scale + 0.5f;
+    return mw < 2 ? 2 : mw;
+}
+
+/** with :c:member:`awl_plugin_config_t.unsafe_ipc` on, a mark half colors.bad, half colors.warning,
+ * a meter wide, its negative padding back over the layout widget drawn
+ * before; it takes no room (0) */
+static uint32_t unsafeipcwidget_draw( widget_t* w, uint32_t x, pixman_image_t* pix ) {
+    awl_plugin_data_t* P = w->plugins;
+    const int x0 = (int)x + pad_px( P, w, w->pad_left );
+    if (!P->plugin_config.unsafe_ipc || x0 < 0) return 0;
+    pixman_box32_t box = { .x1 = x0, .x2 = x0 + meter_width( w ), .y1 = 0, .y2 = (int)w->bar->height };
+    const pixman_color_t c = color_mix_16( P->colors.bad, P->colors.warning, 0.5f );
+    pixman_image_fill_boxes( PIXMAN_OP_SRC, pix, &c, 1, &box );
+    return 0;
+}
+
 static uint32_t layoutwidget_draw( widget_t* w, uint32_t x, pixman_image_t* pix ) {
     awl_plugin_data_t* P = w->plugins;
     int ww = text_cell_width( P, w, w->bar->font, "XXX" );
@@ -456,16 +487,13 @@ static uint32_t clockwidget_measure( widget_t* w ) {
         u->sec = secs % 60;
     }
     // the time's cell, then the seconds meter
-    int mw = 3 * w->bar->scale + 0.5f;
-    if (mw < 2) mw = 2;
-    return text_cell_width( P, w, w->bar->font, "--:--" ) + mw;
+    return text_cell_width( P, w, w->bar->font, "--:--" ) + meter_width( w );
 }
 
 static uint32_t clockwidget_draw( widget_t* w, uint32_t x, pixman_image_t* pix ) {
     awl_plugin_data_t* P = w->plugins;
     const clockwidget_userdata_t* u = w->userdata;
-    int mw = 3 * w->bar->scale + 0.5f;
-    if (mw < 2) mw = 2;
+    int mw = meter_width( w );
     int ww = w->width - mw;
     cell_text( P, w, pix, x, ww, w->bar->font, u->time_str, P->colors.bar_fg, P->colors.bar_bg );
 

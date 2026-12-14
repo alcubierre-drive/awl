@@ -21,6 +21,7 @@ static const char* const default_calendar_app[] = { "evolution", "-c", "calendar
 static const awl_plugin_config_t awl_plugin_config_defaults = {
     .widgets = { default_widgets, LENGTH( default_widgets ) },
     .widgets_padding = 0.25f, /* a widget's gap to the next: half the font's height */
+    /* .unsafe_ipc: off, org.awl's Action doesn't run spawn */
     .colors = {
         .bar_bg         = molokai_light_gray,
         .bar_fg         = 0xf5efffff,

@@ -253,6 +253,7 @@ enum awl_border_clock_mode {
      * windows' borders; with no window shown there only if
      * :c:member:`~awl_config_t.border_clock.screen_empty` */
     BorderClockScreen,
+    BORDER_CLOCK_COUNT,
 };
 
 /** where :c:func:`awl_window_show_at` puts a window in its monitor's window area */

@@ -392,6 +392,7 @@ void motion_relative( struct wl_listener *listener, void *data ) {
 }
 
 void move_resize( awl_server_t *srv, const Arg *arg ) {
+    if (arg->ui != CurMove && arg->ui != CurResize) return;
     if (srv->cursor.mode != CurNormal && srv->cursor.mode != CurPressed)
         return;
     xy_to_node(srv, srv->cursor.wlr->x, srv->cursor.wlr->y, NULL, &srv->cursor.grab_client, NULL, NULL, NULL);

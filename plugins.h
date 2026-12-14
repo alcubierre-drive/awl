@@ -138,6 +138,12 @@ typedef struct awl_plugin_config_t {
     float widgets_padding;
     /** the library's colors; awl's are :c:member:`awl_config_t.colors` */
     awl_plugin_colors_t colors;
+    /** whether org.awl's Action (:c:member:`awl_config_t.ipc`) runs spawn
+     * (any shell command, for anyone on the session bus) and plugin_restart
+     * (whatever library is on disk); awl reads it as
+     * :c:macro:`AWL_UNSAFE_IPC_KEY`. While on, the bar marks it right of the
+     * layout symbol, colors.bad mixed with colors.warning */
+    bool unsafe_ipc;
     /** the temperature's range, °C, over which its colors go (colors'
      * temperature): of the CPU package sensor (coretemp), else of ACPI's
      * thermal_zone0 */

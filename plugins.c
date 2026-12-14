@@ -169,6 +169,8 @@ static void api_init( int paused ) {
     /* what the logind thread reads on connecting; awl's own is its
      * defaults' until it takes this library's config */
     AWL_HOST_CFG_SET( awl_host, "lock_on_suspend", AWL_DICT_NUM( plugin_data->config.lock.on_suspend ) );
+    /* each load's, off too: a reload that turns it off takes it back */
+    AWL_HOST_CFG_SET( awl_host, AWL_UNSAFE_IPC_KEY, AWL_DICT_NUM( plugin_data->plugin_config.unsafe_ipc ) );
     /* first: the lock before suspend matters more than anything below */
     plugin_data->logind = awl_logind_start();
     awl_plugin_start( plugin_data );

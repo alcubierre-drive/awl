@@ -80,6 +80,7 @@ pid_t spawn_pid( awl_process_t *proc, const Arg *arg ) {
     return pid < 0 ? -1 : pid;
 }
 
+/** not added to awl_host's IPC, because arg is read as argv */
 void spawn( awl_server_t *srv, const Arg *arg ) { spawn_pid(srv->proc, arg); }
 
 /** spawns argv and remembers it, so it is stopped when awl exits; refuses to

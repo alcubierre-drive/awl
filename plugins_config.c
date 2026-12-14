@@ -171,6 +171,9 @@ static const struct {
 int awl_config_ipc_action( awl_server_t* srv, const char* name, const char* arg ) {
     for (size_t i = 0; i < LENGTH(ipc_actions); i++) {
         if (strcmp( ipc_actions[i].name, name )) continue;
+        /* spawn only if allowed; else awl says there's no such action */
+        const awl_plugin_data_t* p = awl_plugin_get();
+        if (ipc_actions[i].type == 'c' && !(p && p->plugin_config.unsafe_ipc)) return 0;
         switch (ipc_actions[i].type) {
         case 'i': ipc_actions[i].func( srv, &(Arg){ .i = atoi( arg ) } ); break;
         case 'f': ipc_actions[i].func( srv, &(Arg){ .f = (float)atof( arg ) } ); break;
@@ -415,6 +418,7 @@ static void configure( awl_config_t *c, awl_plugin_config_t *p ) {
     c->screensaver_inhibit = 1;
     /* scripts run actions: busctl --user call org.awl /org/awl org.awl Action ss view 4 */
     c->ipc = 1;
+    p->unsafe_ipc = 0;
     // Zoom annotates a shared screen only if it sees just one. But the
     // annotations break with this setting; unrecoverable...
     // c->single_output_process = "zoom";

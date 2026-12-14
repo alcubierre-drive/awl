@@ -169,7 +169,8 @@ void bottom_stack( awl_server_t *srv, Monitor *m ) {
 void change_master_count( awl_server_t *srv, const Arg *arg ) {
     if (!arg || !srv->out.sel_mon)
         return;
-    mon_tag_layout(srv->out.sel_mon)->master_count = MAX(mon_tag_layout(srv->out.sel_mon)->master_count + arg->i, 0);
+    mon_tag_layout(srv->out.sel_mon)->master_count = MIN(MAX(
+                mon_tag_layout(srv->out.sel_mon)->master_count+arg->i, 0), AWL_MAX_MASTER_COUNT);
     arrange(srv, srv->out.sel_mon);
 }
 
@@ -220,8 +221,7 @@ const Layout *selected_layout( Monitor *m ) {
  * off, all views share the current ones. */
 void toggle_per_tag( awl_server_t *srv, const Arg *arg ) {
     (void)arg;
-    if (!srv->out.sel_mon)
-        return;
+    if (!srv->out.sel_mon) return;
     size_t slot = per_tag_slot(srv->out.sel_mon);
     srv->out.sel_mon->per_tag = !srv->out.sel_mon->per_tag;
     if (srv->out.sel_mon->per_tag)
@@ -286,9 +286,11 @@ void layouts_moved( awl_server_t *srv, const Layout *old, size_t n_old ) {
     }
 }
 
-/** arg > 1.0 will set master_factor absolutely */
+/** arg > 1.0 will set master_factor absolutely. Not handled in awl_host's IPC,
+ * but from the plugins because arg is reinterpreted as float */
 void set_master_factor( awl_server_t *srv, const Arg *arg ) {
-    if (!arg || !srv->out.sel_mon || !selected_layout(srv->out.sel_mon)->arrange)
+    if (!arg || (arg->ui & 0x7fffffffu) > 0x7f800000u /* ignore NaN, never store */
+            || !srv->out.sel_mon || !selected_layout(srv->out.sel_mon)->arrange)
         return;
     float f = arg->f < 1.0f ? arg->f + mon_tag_layout(srv->out.sel_mon)->master_factor : arg->f - 1.0f;
     if (f < 0.1 || f > 0.9)
@@ -346,10 +348,10 @@ void tile( awl_server_t *srv, Monitor *m ) {
 }
 
 void toggle_tag( awl_server_t *srv, const Arg *arg ) {
-    uint32_t new_tags;
     Client *sel = focus_top(srv, srv->out.sel_mon);
-    if (!sel || !(new_tags = sel->tags ^ (arg->ui & TAG_MASK(srv->cfg))))
-        return;
+    if (!sel) return;
+    uint32_t new_tags = sel->tags ^ (arg->ui & TAG_MASK(srv->cfg));
+    if (!new_tags) return;
 
     sel->tags = new_tags;
     focus_client(srv, focus_top(srv, srv->out.sel_mon), 1);
@@ -358,9 +360,9 @@ void toggle_tag( awl_server_t *srv, const Arg *arg ) {
 }
 
 void toggle_view( awl_server_t *srv, const Arg *arg ) {
-    uint32_t new_tagset;
-    if (!(new_tagset = srv->out.sel_mon ? srv->out.sel_mon->tagset[srv->out.sel_mon->sel_tags] ^ (arg->ui & TAG_MASK(srv->cfg)) : 0))
-        return;
+    uint32_t new_tagset = srv->out.sel_mon ?
+        srv->out.sel_mon->tagset[srv->out.sel_mon->sel_tags] ^ (arg->ui & TAG_MASK(srv->cfg)) : 0;
+    if (!new_tagset) return;
 
     srv->out.sel_mon->tagset[srv->out.sel_mon->sel_tags] = new_tagset;
     focus_client(srv, focus_top(srv, srv->out.sel_mon), 1);
@@ -380,7 +382,7 @@ void view( awl_server_t *srv, const Arg *arg ) {
 }
 
 void cycle_view( awl_server_t *srv, const Arg* arg ) {
-    if (arg->i == 0) return;
+    if (!srv->out.sel_mon || arg->i == 0) return;
     int tmax = -1;
     int tmin = 32;
     int nt = TAG_COUNT(srv->cfg);

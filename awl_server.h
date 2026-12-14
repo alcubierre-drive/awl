@@ -32,6 +32,16 @@
 #ifndef AWL_MAX_MONS
 #define AWL_MAX_MONS 8
 #endif
+/** the widest :c:func:`change_border_width` makes a border (build with
+ * ``-Dc_args=-DAWL_MAX_BORDER_WIDTH=n`` for another) */
+#ifndef AWL_MAX_BORDER_WIDTH
+#define AWL_MAX_BORDER_WIDTH 512
+#endif
+/** the most masters :c:func:`change_master_count` sets (build with
+ * ``-Dc_args=-DAWL_MAX_MASTER_COUNT=n`` for another) */
+#ifndef AWL_MAX_MASTER_COUNT
+#define AWL_MAX_MASTER_COUNT 32
+#endif
 
 /** The monitors, awl_output.c's */
 typedef struct {
