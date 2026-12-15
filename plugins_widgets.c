@@ -784,7 +784,10 @@ typedef struct {
 } pulsesnap_t;
 
 /** the volume widget's speaker's waves */
-enum volume_waves { VOLUME_WAVES = 3 };
+enum volume_waves {
+    /** how many */
+    VOLUME_WAVES = 3,
+};
 /* the speaker's shapes, in units of its height: */
 /** the speaker's width, to its cone's mouth */
 static const float speaker_w = 0.5f;

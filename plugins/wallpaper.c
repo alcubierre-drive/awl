@@ -214,7 +214,7 @@ out:
  * order: random or steps, then back. */
 static void change( Changer* c, int steps, int random, int back, unsigned asked ) {
     int png[NFILES], n = 0, i;
-    find_files( &c->files, c->dir );
+    find_files( &c->files, c->dir, NULL ); /* names, d_type is enough */
     for (i = 0; i < c->files.n_files; i++)
         if (is_png( &c->files.files[i] )) png[n++] = i;
     if (!n) {

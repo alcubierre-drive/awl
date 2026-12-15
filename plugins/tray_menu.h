@@ -72,6 +72,7 @@ typedef struct awl_tray_menu_snap_t {
     int nnodes;
 } awl_tray_menu_snap_t;
 
+/** frees snap with its entries' strings (sni_menu.c); NULL is a no-op */
 void awl_tray_menu_snap_free( awl_tray_menu_snap_t* snap );
 
 /* ---- any thread, run on the tray's loop (sni.c); s NULL: dropped ---- */

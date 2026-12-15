@@ -16,7 +16,8 @@ and tags (awl_layout.h), layer surfaces (awl_layer.h), the input devices and
 the pointer (awl_input.h, awl_cursor.h), the screen lock (awl_lockscreen.h,
 awl_lockhelper.h, awl_alert.h), awl's own popups (awl_popup.h, awl_window.h), what
 screenshots need of it (awl_capture.h), child
-processes (awl_spawn.h) and the test hooks (awl_test.h). The bar
+processes (awl_spawn.h), the actions other programs run over D-Bus
+(awl_ipc.h) and the test hooks (awl_test.h). The bar
 (:doc:`bar`) and the wallpaper (:doc:`wallpaper`) have pages of their own.
 
 awl.h
@@ -151,6 +152,11 @@ awl_spawn.h
 -----------
 
 .. c:autodoc:: awl_spawn.h
+
+awl_ipc.h
+---------
+
+.. c:autodoc:: awl_ipc.h
 
 awl_log.h
 ---------

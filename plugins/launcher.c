@@ -674,8 +674,9 @@ struct awl_launcher {
     awl_window_t* win;
     awl_timer_t* timer;
     index_t* idx;
-    /** AWL_LAUNCHER_APPS or AWL_LAUNCHER_RUN */
-    int mode;
+    /** AWL_LAUNCHER_APPS or AWL_LAUNCHER_RUN; AWL_LAUNCHER_LIST or
+     * AWL_LAUNCHER_BAR: :c:func:`awl_launcher_toggle`'s, the last open's */
+    int mode, layout;
     char query[256];
     result_t* res;
     int nres;
@@ -703,7 +704,7 @@ struct awl_launcher {
 };
 
 static int bar( const awl_launcher_t* la ) {
-    return CFG->layout == AWL_LAUNCHER_BAR;
+    return la->layout == AWL_LAUNCHER_BAR;
 }
 
 static int run_mode( awl_launcher_t* la ) {
@@ -1438,22 +1439,34 @@ static void hidden( awl_window_t* win, void* data ) {
     la->nres = la->sel = la->top = la->nshown = 0;
 }
 
-void awl_launcher_toggle( awl_launcher_t* la, int mode ) {
+/** shows la's window on m where its layout goes */
+static void show( awl_launcher_t* la, Monitor* m ) {
+    if (bar( la ))
+        awl_host->window_show_at( awl_host->srv, la->win, m, CFG->strip_at, 0, 0 );
+    else
+        awl_host->window_show_at( awl_host->srv, la->win, m, CFG->at, 0, CFG->dy );
+}
+
+void awl_launcher_toggle( awl_launcher_t* la, int mode, int layout ) {
     if (!la) return;
-    if (awl_host->window_monitor( la->win )) {
-        if (mode == la->mode) {
+    Monitor* m = awl_host->window_monitor( la->win );
+    if (m) {
+        if (mode == la->mode && layout == la->layout) {
             close_launcher( la );
             return;
         }
-        /* the other mode's: the same query */
+        /* another mode or layout: the same query */
+        const int moved = layout != la->layout;
         la->mode = mode;
+        la->layout = layout;
         filter( la );
-        awl_host->window_redraw( awl_host->srv, la->win );
+        if (moved) show( la, m );
+        else awl_host->window_redraw( awl_host->srv, la->win );
         return;
     }
-    Monitor* m = awl_host->monitor_selected( awl_host->srv );
-    if (!m) return;
+    if (!(m = awl_host->monitor_selected( awl_host->srv ))) return;
     la->mode = mode;
+    la->layout = layout;
     if (!la->win) {
         if (!(la->win = awl_host->window_create( awl_host->srv ))) return;
         awl_host->window_set_painter( awl_host->srv, la->win, &painter, la );
@@ -1467,10 +1480,7 @@ void awl_launcher_toggle( awl_launcher_t* la, int mode ) {
     index_take( la );
     la->query[0] = '\0';
     filter( la );
-    if (bar( la ))
-        awl_host->window_show_at( awl_host->srv, la->win, m, CFG->strip_at, 0, 0 );
-    else
-        awl_host->window_show_at( awl_host->srv, la->win, m, CFG->at, 0, CFG->dy );
+    show( la, m );
     /* no index yet: it comes while it is open */
     if (!la->idx) awl_host->timer_set( la->timer, ICON_POLL_MS );
 }

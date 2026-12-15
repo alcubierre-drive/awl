@@ -55,6 +55,7 @@ typedef struct {
      * Handed over whole, so neither side ever waits for the other. */
     _Atomic(DesktopFiles*) pending;
     awl_thread_t thread;  /* waking it (main -> scanner) means rescan */
+    int helper_stuck;     /* set as the scanner returns: find_files_done()'s */
 } Scanner;
 
 /** Main thread state. The main thread never touches the file system: on a
@@ -111,6 +112,7 @@ static const int rewatch_ms = 5000;
 static void* scanner( void* data ) {
     Scanner* sc = data;
     int ifd = inotify_init1( IN_NONBLOCK | IN_CLOEXEC ), watch = -1, unsent = 1;
+    readdir_stats_t* helper = NULL;
     char buf[4096] __attribute__((aligned(__alignof__(struct inotify_event))));
 
     /* at awl's start, the saved mode; the main thread reads it with the
@@ -124,7 +126,7 @@ static void* scanner( void* data ) {
                     IN_DELETE_SELF | IN_MOVE_SELF | IN_ONLYDIR );
         /* the first result goes out even if it's empty, which find_files()
          * doesn't count as a change */
-        unsent |= find_files( &sc->files, sc->path );
+        unsent |= find_files( &sc->files, sc->path, &helper );
         if (unsent) {
             DesktopFiles* copy = malloc( sizeof(*copy) );
             if (copy) {
@@ -160,6 +162,7 @@ static void* scanner( void* data ) {
     }
     if (ifd >= 0) close( ifd );
     awl_persistent_save_str( file_mode_key );
+    sc->helper_stuck = find_files_done( &helper );
     return NULL;
 }
 
@@ -206,9 +209,14 @@ int awl_desktop_stop( awl_desktop_panel_t* dp ) {
                  old->path );
         return -1; /* old stays allocated, the thread may still use it */
     }
+    /* its stat helper runs the library's code: the library stays loaded */
+    if (old->helper_stuck)
+        awl_wrn_printf( "desktop: stat helper stuck (on a dead mount in %s?), not waiting for it\n",
+                 old->path );
+    const int stuck = old->helper_stuck ? -1 : 0;
     free( atomic_load( &old->pending ) );
     free( old );
-    return 0;
+    return stuck;
 }
 
 uint64_t awl_desktop_version( awl_desktop_panel_t* dp ) {

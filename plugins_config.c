@@ -80,11 +80,12 @@ static void AWL_ACTION( notifyconfig )( awl_server_t* srv, const Arg* arg ) {
     awl_notify_config();
 }
 
-/** opens or closes the launcher, :c:member:`arg->i <Arg.i>` its mode (:c:enumerator:`AWL_LAUNCHER_APPS`, :c:enumerator:`AWL_LAUNCHER_RUN`) (:c:func:`awl_launcher_toggle`) */
+/** opens or closes the launcher, :c:member:`arg->i <Arg.i>` its mode (:c:enumerator:`AWL_LAUNCHER_APPS`, :c:enumerator:`AWL_LAUNCHER_RUN`)
+ * or'd with its layout (:c:enumerator:`AWL_LAUNCHER_LIST`, :c:enumerator:`AWL_LAUNCHER_BAR`) (:c:func:`awl_launcher_toggle`) */
 static void AWL_ACTION( launcher )( awl_server_t* srv, const Arg* arg ) {
     awl_plugin_data_t* p = awl_plugin_get();
     (void)srv;
-    if (p) awl_launcher_toggle( p->launcher, arg->i );
+    if (p) awl_launcher_toggle( p->launcher, arg->i & AWL_LAUNCHER_RUN, arg->i & AWL_LAUNCHER_BAR );
 }
 
 /** takes a screenshot, :c:member:`arg->i <Arg.i>` of what (:c:enum:`awl_screenshot_mode`): the pointer chooses, the focused window, the selected monitor, all (:c:func:`awl_screenshot`) */
@@ -302,8 +303,8 @@ static const char* const autostart[][8] = {
 static const Key keys[] = {
     /* Note that Shift changes certain key codes: c -> C, 2 -> at, etc. */
     /* modifier                  key                function                        argument */
-    { MODKEY,                    XKB_KEY_p,         AWL_ACTION(launcher),           {.i = AWL_LAUNCHER_APPS} },
-    { MODKEY,                    XKB_KEY_r,         AWL_ACTION(launcher),           {.i = AWL_LAUNCHER_RUN} },
+    { MODKEY,                    XKB_KEY_p,         AWL_ACTION(launcher),           {.i = AWL_LAUNCHER_APPS | AWL_LAUNCHER_BAR} },
+    { MODKEY,                    XKB_KEY_r,         AWL_ACTION(launcher),           {.i = AWL_LAUNCHER_RUN | AWL_LAUNCHER_BAR} },
     { MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_P,         AWL_ACTION(notifyconfig),       {0} },
     { MODKEY,                    XKB_KEY_Return,    AWL_ACTION(spawn),              {.v = term_cmd} },
     { MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_Return,    AWL_ACTION(spawn),              {.v = fterm_cmd} },
@@ -445,7 +446,8 @@ static void configure( awl_config_t *c, awl_plugin_config_t *p ) {
     p->colors.tray_bg         = molokai_light_gray;
     AWL_SET(p->colors.launcher_prompt, color_mix_8(molokai_red, molokai_orange, 0.5));
     AWL_SET(p->colors.launcher_query,  molokai_orange);
-    p->colors.screenshot_frame = color_mix_8(molokai_red, molokai_orange, 0.5);
+    p->colors.screenshot_frame= color_mix_8(molokai_red, molokai_orange, 0.5);
+    p->colors.desktop_dir     = color_mix_8(color_mix_8(0x0d73ccff, molokai_blue, 0.3), 0xffffffff, 0.6);
 
     p->launcher.prompt = "<b>launch &gt; </b>";
     p->launcher.run_prompt = "<b>run $ </b>";
@@ -497,7 +499,7 @@ static void configure( awl_config_t *c, awl_plugin_config_t *p ) {
     c->desktop.font         = "sans:size=";
     AWL_SET(c->desktop.font_size,     10);
     c->desktop.margin       = 25;
-    c->desktop.columns      = 2;
+    c->desktop.columns      = 1;
 
     /* keyboard */
     c->keyboard.xkb.model   = "pc105";
@@ -513,7 +515,6 @@ static void configure( awl_config_t *c, awl_plugin_config_t *p ) {
                                                   { 0.3f, 0xf5efffff } );
 
     /* the launcher (plugins/launcher.h) */
-    p->launcher.layout       = AWL_LAUNCHER_BAR; /* a strip over the bar */
     p->launcher.strip_at     = AWL_WINDOW_AT_STRIP_TOP; /* or _AT_BAR, _AT_STRIP_BOTTOM */
     p->launcher.terminal     = launcher_terminal;
 }

@@ -7,8 +7,9 @@
  * (:c:member:`awl_plugin_api_t.ipc_action`): its own actions and those of
  * awl's that don't read an int, arg read as each wants it. Otherwise it is
  * one of :c:macro:`AWL_ACTIONS` with :c:member:`Arg.i` atoi(arg) (a tag mask
- * for those that read :c:member:`Arg.ui`), unchecked: the caller passes what
- * a key binding would::
+ * for those that read :c:member:`Arg.ui`); each action checks its arg itself.
+ * spawn and plugin_restart run only with the library's
+ * :c:member:`awl_plugin_config_t.unsafe_ipc` (:c:macro:`AWL_UNSAFE_IPC_KEY`)::
  *
  *     busctl --user call org.awl /org/awl org.awl Action ss view 4
  *     busctl --user call org.awl /org/awl org.awl Action ss volume 0.05
@@ -20,7 +21,8 @@
  * SD_BUS_NAME_QUEUE: a nested awl waits for it. Main thread only.
  */
 
-typedef struct awl_server_t awl_server_t;
+#include "awl_server.h"
+
 /** the service's state, :c:member:`awl_server_t.ipc`; opaque */
 typedef struct awl_ipc awl_ipc_t;
 

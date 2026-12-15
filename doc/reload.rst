@@ -49,7 +49,7 @@ event loop's next idle round. Then :c:func:`awl_plugins_reload`:
    library compares :c:macro:`AWL_PLUGIN_ABI` and the struct sizes and returns its
    :c:type:`awl_plugin_api_t`, or NULL.
 #. Calls awl's :c:func:`plugins_detach`: the hover popup gets its leave callback,
-   every bar's widgets are freed (``awl_draw_widgets_clear()``), and awl falls back
+   every bar's widgets are freed (:c:func:`bar_widgets_clear`), and awl falls back
    to its built-in config, since the current one points into the old
    library.
 #. Stops the old library (:c:member:`awl_plugin_api_t.fini`): its threads, and it
@@ -86,7 +86,7 @@ As a sequence, with the library's threads in it:
      N-->>H: its api, or NULL (ABI or sizes differ)
      H->>D: plugins_detach()
      D->>O: hover popup: callback_leave
-     D->>O: awl_draw_widgets_clear(): every widget's free()
+     D->>O: bar_widgets_clear(): every widget's free()
      D->>D: cfg = builtin_config(), layouts moved
      alt the new library loaded
        H->>O: api->fini(): stops its threads, gives back its popups and timers
@@ -174,7 +174,7 @@ menus, the alert) in :c:member:`awl_config_t.colors` (:c:type:`awl_colors_t`), t
 
 awl_config_defaults.h holds awl's defaults; awl runs with them while no library is
 loaded, and hands them to the library as :c:member:`awl_host_t.config_defaults`.
-plugin_config_defaults.h holds the library's. The ``CUSTOM`` part of
+plugins_config_defaults.h holds the library's. The ``CUSTOM`` part of
 plugins_config.c is the configuration: its ``configure(c, p)`` changes what it wants in both: a
 value (``c->border_px = 2``), a part (``c->popup.font = "sans:size="``,
 ``p->colors.win_focused = ...``), or a list, pointed at its own array with

@@ -95,7 +95,6 @@ static const awl_plugin_config_t awl_plugin_config_defaults = {
         },
     },
     .launcher = {
-        .layout = AWL_LAUNCHER_LIST,
         .rows = 10, .width = 560, .icon_size = 24,
         .input_width = 120,
         .strip_at = AWL_WINDOW_AT_BAR,

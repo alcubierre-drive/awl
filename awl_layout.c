@@ -166,6 +166,8 @@ void bottom_stack( awl_server_t *srv, Monitor *m ) {
     }
 }
 
+/** sel_mon's number of masters plus arg->i, from 0 to
+ * :c:macro:`AWL_MAX_MASTER_COUNT` */
 void change_master_count( awl_server_t *srv, const Arg *arg ) {
     if (!arg || !srv->out.sel_mon)
         return;

@@ -32,7 +32,7 @@
 #ifndef AWL_MAX_MONS
 #define AWL_MAX_MONS 8
 #endif
-/** the widest :c:func:`change_border_width` makes a border (build with
+/** the widest change_border_width() makes a border (build with
  * ``-Dc_args=-DAWL_MAX_BORDER_WIDTH=n`` for another) */
 #ifndef AWL_MAX_BORDER_WIDTH
 #define AWL_MAX_BORDER_WIDTH 512
@@ -155,6 +155,7 @@ typedef struct awl_server_t {
      * their state there (awl_process.h) */
     awl_process_t *proc;
     struct wl_display *dpy;
+    /** the display's, which every module's sources run on */
     struct wl_event_loop *event_loop;
     struct wlr_backend *backend;
     /** NULL without a session (nested, headless) */

@@ -6,8 +6,9 @@ of awl's popups that has the keyboard while it is shown (:c:member:`~awl_host_t.
 in :c:type:`awl_host_t`), filled from the applications' .desktop files by a thread
 of its own (see :doc:`/threads`).
 
-It has two layouts (:c:member:`awl_plugin_config_t.launcher.layout`):
-:c:enumerator:`AWL_LAUNCHER_LIST`, the default, a box with the query above a list of
+It has two layouts, which the launcher action's :c:member:`arg->i <Arg.i>`
+picks with the mode (``{.i = AWL_LAUNCHER_APPS | AWL_LAUNCHER_BAR}``):
+:c:enumerator:`AWL_LAUNCHER_LIST`, 0, a box with the query above a list of
 results, and :c:enumerator:`AWL_LAUNCHER_BAR`, a one-line strip over the bar (the
 :c:enumerator:`AWL_WINDOW_AT_BAR` spot of awl_window.h) like awesome's menubar: the query
 at the left, the results beside it in a row, each with its icon, paged so

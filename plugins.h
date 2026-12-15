@@ -4,6 +4,7 @@
 
 #include "awl_plugin_abi.h"
 #include "plugins/handles.h"
+#include "plugins/launcher.h"
 
 #include "plugins/ipaddr.h"
 #include "plugins/stats.h"
@@ -211,12 +212,8 @@ typedef struct awl_plugin_config_t {
     } calendar;
     /** the launcher (plugins/launcher.h), a popup: styled as the others
      * (:c:member:`awl_config_t.popup`, blurred with blur.popups; its own colors are
-     * colors.launcher_*) */
+     * colors.launcher_*); the launcher action says which layout */
     struct {
-        /** AWL_LAUNCHER_LIST: a box with the query above a list of results;
-         * AWL_LAUNCHER_BAR: a strip over the bar, the query left, the
-         * results beside it in a row (as awesome's menubar) */
-        int layout;
         /** result rows; the window's width; the icons' size (the bar's
          * height at most in AWL_LAUNCHER_BAR, which ignores rows, width, at
          * and dy) */
@@ -333,22 +330,6 @@ typedef struct awl_plugin_config_t {
         int notify_timeout;
     } screenshot;
 } awl_plugin_config_t;
-
-/** :c:member:`awl_plugin_config_t.launcher`'s layout */
-enum awl_launcher_layout {
-    /** a list of results under the query */
-    AWL_LAUNCHER_LIST,
-    /** a strip as high as the bar, the results beside the query */
-    AWL_LAUNCHER_BAR,
-};
-/** :c:func:`awl_launcher_toggle`'s modes: the applications, or $PATH and the
- * command lines run before (plugins/launcher.h) */
-enum awl_launcher_mode {
-    /** the applications */
-    AWL_LAUNCHER_APPS,
-    /** $PATH and the command lines run before */
-    AWL_LAUNCHER_RUN,
-};
 
 /** The running plugins' state, see :c:func:`awl_plugin_get`. The modules'
  * own state, from :c:member:`~awl_plugin_data_t.osd` to
@@ -494,17 +475,6 @@ void awl_desktop_draw( awl_desktop_panel_t* dp, pixman_image_t* pix, struct fcft
                        int w, int h, int r, float scale );
 /** plugins_desktop_panel.c: :c:member:`awl_plugin_api_t.desktop_click` */
 int awl_desktop_click( awl_desktop_panel_t* dp, int button, uint32_t mods );
-
-/** plugins/launcher.c: the launcher's state, and its index thread; NULL
- * if out of memory, which :c:func:`awl_launcher_toggle` takes as a no-op */
-awl_launcher_t* awl_launcher_start( awl_plugin_data_t* p );
-/** plugins/launcher.c: closes the launcher, stops its thread, frees la;
- * returns nonzero if the thread had to be left running */
-int awl_launcher_stop( awl_launcher_t* la );
-/** plugins/launcher.c: opens the launcher on the selected monitor in mode
- * (AWL_LAUNCHER_APPS or AWL_LAUNCHER_RUN), switches it to mode if it is
- * open in the other, or closes it (the launcher action, its .i the mode) */
-void awl_launcher_toggle( awl_launcher_t* la, int mode );
 
 /** plugins_config.c: makes both of p's configs, awl's defaults
  * (:c:member:`awl_host_t.config_defaults`) and the plugins' with :c:func:`configure` (the
