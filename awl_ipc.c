@@ -80,7 +80,7 @@ static int method_list( sd_bus_message* m, void* userdata, sd_bus_error* ret_err
     awl_plugins_ipc_actions( I->srv, list_add, &l );
     uint64_t c = 0; const char* k; awl_dict_val_t v;
     while (awl_dict_next( I->actions, &c, &k, &v ) == AWL_DICT_OK)
-        if (unsafe_name(k) || unsafe_ipc( I->srv )) list_add( k, &l );
+        if (!unsafe_name(k) || unsafe_ipc( I->srv )) list_add( k, &l );
     if (l.r >= 0) l.r = sd_bus_message_close_container( l.reply );
     if (l.r >= 0) l.r = sd_bus_send( NULL, l.reply, NULL );
     sd_bus_message_unref( l.reply );
