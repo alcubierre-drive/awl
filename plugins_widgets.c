@@ -786,13 +786,13 @@ typedef struct {
 /** the volume widget's speaker's waves */
 enum volume_waves {
     /** how many */
-    VOLUME_WAVES = 3,
+    VOLUME_WAVES = 2,
 };
 /* the speaker's shapes, in units of its height: */
 /** the speaker's width, to its cone's mouth */
 static const float speaker_w = 0.5f;
 /** the waves' radii, from the middle of the cone's mouth */
-static const float wave_r[VOLUME_WAVES] = { 0.2f, 0.37f, 0.54f };
+static const float wave_r[VOLUME_WAVES] = { 0.2f, 0.42f };
 /** the waves' thickness */
 static const float wave_t = 0.1f;
 /** the angle the waves span either way, in radians */

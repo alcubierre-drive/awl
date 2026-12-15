@@ -72,14 +72,19 @@ void arrange_layers( awl_server_t *srv, Monitor *m ) {
     /* Find topmost keyboard interactive layer, if such a layer exists */
     for (int i = 0; i < (int)LENGTH(layers_above_shell); i++) {
         wl_list_for_each_reverse(l, &m->layers[layers_above_shell[i]], link) {
-            if (srv->locked || !l->layer_surface->current.keyboard_interactive || !l->mapped)
+            if (srv->locked || !l->mapped || l->layer_surface->current.keyboard_interactive
+                    != ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE)
                 continue;
-            focus_client(srv, NULL, 0);
+            layer_focus(srv, l);
             srv->clients.exclusive_focus = l;
-            client_notify_enter(srv, l->layer_surface->surface, wlr_seat_get_keyboard(srv->seat));
             return;
         }
     }
+}
+
+void layer_focus( awl_server_t *srv, LayerSurface *l ) {
+    focus_client(srv, NULL, 0);
+    client_notify_enter(srv, l->layer_surface->surface, wlr_seat_get_keyboard(srv->seat));
 }
 
 void commit_layer_surface_notify( struct wl_listener *listener, void *data ) {
@@ -103,6 +108,7 @@ void commit_layer_surface_notify( struct wl_listener *listener, void *data ) {
 
     if (layer_surface->current.committed == 0 && l->mapped == layer_surface->surface->mapped)
         return;
+    int newly_mapped = !l->mapped && layer_surface->surface->mapped;
     l->mapped = layer_surface->surface->mapped;
 
     if (scene_layer != l->scene->node.parent) {
@@ -114,6 +120,10 @@ void commit_layer_surface_notify( struct wl_listener *listener, void *data ) {
     }
 
     arrange_layers(srv, l->mon);
+    /* on demand: the keyboard when it shows, like a new window's */
+    if (newly_mapped && !srv->locked && !srv->clients.exclusive_focus && layer_surface->current.keyboard_interactive
+            == ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_ON_DEMAND)
+        layer_focus(srv, l);
 }
 
 void create_layer_surface( struct wl_listener *listener, void *data ) {

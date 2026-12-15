@@ -5,6 +5,7 @@
 #include "awl_config.h"
 #include "awl_desktop.h"
 #include "awl_input.h"
+#include "awl_layer.h"
 #include "awl_lockscreen.h"
 #include "awl_log.h"
 #include "awl_output.h"
@@ -85,6 +86,7 @@ void button_press( struct wl_listener *listener, void *data ) {
     awl_server_t *srv = wl_container_of(listener, srv, listen.cursor_button);
     struct wlr_pointer_button_event *event = data;
     Client *c;
+    LayerSurface *l;
     awl_window_t *twin;
 
     activity(srv);
@@ -154,10 +156,14 @@ void button_press( struct wl_listener *listener, void *data ) {
         if (srv->locked)
             break;
 
-        /* Change focus if the button was _pressed_ over a client */
-        xy_to_node(srv, srv->cursor.wlr->x, srv->cursor.wlr->y, NULL, &c, NULL, NULL, NULL);
+        /* Change focus if the button was _pressed_ over a client, or an on
+         * demand layer surface that doesn't have it */
+        xy_to_node(srv, srv->cursor.wlr->x, srv->cursor.wlr->y, NULL, &c, &l, NULL, NULL);
         if (c && (!client_is_unmanaged(c) || client_wants_focus(c)))
             focus_client(srv, c, 1);
+        else if (l && !srv->clients.exclusive_focus && l->layer_surface->surface != srv->seat->keyboard_state.focused_surface
+                && l->layer_surface->current.keyboard_interactive == ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_ON_DEMAND)
+            layer_focus(srv, l);
 
         for (const Button *b = srv->cfg->buttons.v; b < srv->cfg->buttons.v + srv->cfg->buttons.n; b++) {
             if (CLEAN_MASK(mods) == CLEAN_MASK(bind_mods(srv->cfg, b->mod)) &&

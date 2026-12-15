@@ -457,12 +457,12 @@ void setup( awl_server_t *srv ) {
     wl_list_init(&srv->clients.list);
     wl_list_init(&srv->clients.focus_order);
 
-    srv->xdg_shell = wlr_xdg_shell_create(srv->dpy, 6);
+    srv->xdg_shell = wlr_xdg_shell_create(srv->dpy, 7);
     wl_signal_add(&srv->xdg_shell->events.new_toplevel, &srv->listen.new_xdg_toplevel);
     wl_signal_add(&srv->xdg_shell->events.new_popup, &srv->listen.new_xdg_popup);
     wl_signal_add(&wlr_xdg_toplevel_tag_manager_v1_create(srv->dpy, 1)->events.set_tag, &srv->listen.set_xdg_tag);
 
-    srv->layer_shell = wlr_layer_shell_v1_create(srv->dpy, 3);
+    srv->layer_shell = wlr_layer_shell_v1_create(srv->dpy, 5);
     wl_signal_add(&srv->layer_shell->events.new_surface, &srv->listen.new_layer_surface);
 
     srv->idle_notifier = wlr_idle_notifier_v1_create(srv->dpy);
@@ -516,7 +516,7 @@ void setup( awl_server_t *srv ) {
     wl_signal_add(&srv->cursor.wlr->events.axis, &srv->listen.cursor_axis);
     wl_signal_add(&srv->cursor.wlr->events.frame, &srv->listen.cursor_frame);
 
-    srv->cursor_shape_mgr = wlr_cursor_shape_manager_v1_create(srv->dpy, 1);
+    srv->cursor_shape_mgr = wlr_cursor_shape_manager_v1_create(srv->dpy, 2);
     wl_signal_add(&srv->cursor_shape_mgr->events.request_set_shape, &srv->listen.request_set_cursor_shape);
 
     /*

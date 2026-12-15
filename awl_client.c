@@ -384,12 +384,15 @@ void focus_client( awl_server_t *srv, Client *c, int lift ) {
     /* Deactivate old client if focus is changing */
     if (old && (!c || client_surface(c) != old)) {
         int unused_lx, unused_ly;
-        /* If an overlay is focused, don't focus or activate the client,
-         * but only update its position in focus_order to render its border with its color
-         * and focus it after the overlay is closed. */
+        /* If an overlay is focused (an on demand one gives it up like a
+         * window), don't focus or activate the client, but only update its
+         * position in focus_order to render its border with its color and focus
+         * it after the overlay is closed. */
         if (old_client_type == LayerShell && wlr_scene_node_coords(
                     &old_l->scene->node, &unused_lx, &unused_ly)
-                && old_l->layer_surface->current.layer >= ZWLR_LAYER_SHELL_V1_LAYER_TOP) {
+                && old_l->layer_surface->current.layer >= ZWLR_LAYER_SHELL_V1_LAYER_TOP
+                && old_l->layer_surface->current.keyboard_interactive
+                != ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_ON_DEMAND) {
             return;
         } else if (old_c && old_c == srv->clients.exclusive_focus && client_wants_focus(old_c)) {
             return;
