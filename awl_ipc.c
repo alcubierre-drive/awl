@@ -38,15 +38,19 @@ static int unsafe_ipc( awl_server_t* srv ) {
         && v.kind == AWL_DICT_KIND_NUM && v.num;
 }
 
+static int unsafe_name( const char* name ) {
+    return !strcmp(name, "plugin_restart") || !strcmp(name, "quit");
+}
+
 /** Action(s name, s arg): the library's action, else awl's with
- * :c:member:`Arg.i` atoi(arg); plugin_restart (it loads what's on disk) only
- * with :c:macro:`AWL_UNSAFE_IPC_KEY` */
+ * :c:member:`Arg.i` atoi(arg); the names in :c:func:`unsafe_name` only with
+ * :c:macro:`AWL_UNSAFE_IPC_KEY` */
 static int method_action( sd_bus_message* m, void* userdata, sd_bus_error* ret_error ) {
     awl_ipc_t* I = userdata;
     const char *name = NULL, *arg = NULL;
     int r = sd_bus_message_read( m, "ss", &name, &arg );
     if (r < 0) return r;
-    if (!strcmp( name, "plugin_restart" ) && !unsafe_ipc( I->srv ))
+    if (unsafe_name(name) && !unsafe_ipc( I->srv ))
         return sd_bus_error_setf( ret_error, SD_BUS_ERROR_ACCESS_DENIED, "%s needs unsafe_ipc", name );
     if (!awl_plugins_ipc_action( I->srv, name, arg )) {
         awl_dict_val_t v = {0};
@@ -57,9 +61,36 @@ static int method_action( sd_bus_message* m, void* userdata, sd_bus_error* ret_e
     return sd_bus_reply_method_return(m, "");
 }
 
+/** the reply List builds, and its first error */
+typedef struct { sd_bus_message* reply; int r; } list_t;
+
+/** awl_plugin_api_t.ipc_actions' add: name into the reply */
+static void list_add( const char* name, void* ctx ) {
+    list_t* l = ctx;
+    if (l->r >= 0) l->r = sd_bus_message_append( l->reply, "s", name );
+}
+
+/** List() -> as: what Action runs now, the library's first */
+static int method_list( sd_bus_message* m, void* userdata, sd_bus_error* ret_error ) {
+    (void)ret_error;
+    awl_ipc_t* I = userdata;
+    list_t l = {0};
+    if ((l.r = sd_bus_message_new_method_return( m, &l.reply )) < 0) return l.r;
+    l.r = sd_bus_message_open_container( l.reply, 'a', "s" );
+    awl_plugins_ipc_actions( I->srv, list_add, &l );
+    uint64_t c = 0; const char* k; awl_dict_val_t v;
+    while (awl_dict_next( I->actions, &c, &k, &v ) == AWL_DICT_OK)
+        if (unsafe_name(k) || unsafe_ipc( I->srv )) list_add( k, &l );
+    if (l.r >= 0) l.r = sd_bus_message_close_container( l.reply );
+    if (l.r >= 0) l.r = sd_bus_send( NULL, l.reply, NULL );
+    sd_bus_message_unref( l.reply );
+    return l.r;
+}
+
 static const sd_bus_vtable vtable[] = {
     SD_BUS_VTABLE_START( 0 ),
     SD_BUS_METHOD( "Action", "ss", "", method_action, SD_BUS_VTABLE_UNPRIVILEGED ),
+    SD_BUS_METHOD( "List", "", "as", method_list, SD_BUS_VTABLE_UNPRIVILEGED ),
     SD_BUS_VTABLE_END
 };
 

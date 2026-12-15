@@ -491,6 +491,8 @@ void awl_plugin_config_fill_defaults( awl_plugin_config_t* p, const awl_config_t
 void awl_config_fill( const awl_plugin_data_t* p, awl_config_t* c );
 /** plugins_config.c: :c:member:`awl_plugin_api_t.ipc_action`'s */
 int awl_config_ipc_action( awl_server_t* srv, const char* name, const char* arg );
+/** plugins_config.c: :c:member:`awl_plugin_api_t.ipc_actions`' */
+void awl_config_ipc_actions( void (*add)( const char* name, void* ctx ), void* ctx );
 
 /* ---- what the popup windows share ---- */
 

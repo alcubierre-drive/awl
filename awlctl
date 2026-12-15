@@ -1,0 +1,12 @@
+#!/bin/bash
+BUS="busctl --user call org.awl /org/awl org.awl"
+
+function list() {
+    $BUS List | tr ' ' '\n' | tail -n+3 | cut -c2- | rev | cut -c2- | rev | sort
+}
+
+function call() {
+    $BUS Action ss -- "$1" "$2"
+}
+
+"$1" "${@:2}"

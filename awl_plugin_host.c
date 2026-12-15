@@ -383,6 +383,10 @@ int awl_plugins_ipc_action( awl_server_t* srv, const char* name, const char* arg
     return srv->proc->plugins.api ? srv->proc->plugins.api->ipc_action( srv, name, arg ) : 0;
 }
 
+void awl_plugins_ipc_actions( awl_server_t* srv, void (*add)( const char* name, void* ctx ), void* ctx ) {
+    if (srv->proc->plugins.api) srv->proc->plugins.api->ipc_actions( add, ctx );
+}
+
 void awl_plugins_redraw( awl_process_t* proc ) {
     if (proc->plugins.api) proc->plugins.api->redraw();
 }

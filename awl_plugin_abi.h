@@ -28,7 +28,7 @@
 #include "awl_host.h"
 
 /** The version both sides compare; see the top of this file. */
-#define AWL_PLUGIN_ABI 65
+#define AWL_PLUGIN_ABI 66
 /** The name of the library's only exported symbol, an :c:type:`awl_plugin_entry_t`. */
 #define AWL_PLUGIN_ENTRY "awl_plugin_entry"
 
@@ -150,6 +150,9 @@ typedef struct awl_plugin_api_t {
      * read as it wants it. 1 if it did, 0 if it isn't one of the library's
      * (awl then runs its own of that name, arg an int). Main thread. */
     int (*ipc_action)( awl_server_t* srv, const char* name, const char* arg );
+    /** org.awl's List (awl_ipc.h): add( name, ctx ) for each action
+     * :c:member:`~awl_plugin_api_t.ipc_action` would run now. Main thread. */
+    void (*ipc_actions)( void (*add)( const char* name, void* ctx ), void* ctx );
 
     /** awl woke for a redraw (:c:member:`awl_host_t.redraw_request`, from any
      * thread): what a thread published may have changed. Main thread,

@@ -169,12 +169,17 @@ static const struct {
 };
 #undef IPC
 
+/** whether ipc_actions[i] may run: spawn only with unsafe_ipc */
+static int ipc_allowed( size_t i ) {
+    const awl_plugin_data_t* p = awl_plugin_get();
+    return ipc_actions[i].type != 'c' || (p && p->plugin_config.unsafe_ipc);
+}
+
 int awl_config_ipc_action( awl_server_t* srv, const char* name, const char* arg ) {
     for (size_t i = 0; i < LENGTH(ipc_actions); i++) {
         if (strcmp( ipc_actions[i].name, name )) continue;
-        /* spawn only if allowed; else awl says there's no such action */
-        const awl_plugin_data_t* p = awl_plugin_get();
-        if (ipc_actions[i].type == 'c' && !(p && p->plugin_config.unsafe_ipc)) return 0;
+        /* else awl says there's no such action */
+        if (!ipc_allowed( i )) return 0;
         switch (ipc_actions[i].type) {
         case 'i': ipc_actions[i].func( srv, &(Arg){ .i = atoi( arg ) } ); break;
         case 'f': ipc_actions[i].func( srv, &(Arg){ .f = (float)atof( arg ) } ); break;
@@ -184,6 +189,11 @@ int awl_config_ipc_action( awl_server_t* srv, const char* name, const char* arg 
         return 1;
     }
     return 0;
+}
+
+void awl_config_ipc_actions( void (*add)( const char* name, void* ctx ), void* ctx ) {
+    for (size_t i = 0; i < LENGTH(ipc_actions); i++)
+        if (ipc_allowed( i )) add( ipc_actions[i].name, ctx );
 }
 
 /* ======================================================================

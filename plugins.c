@@ -462,6 +462,7 @@ static const awl_plugin_api_t api = {
     .notifications_changed = api_notifications_changed,
     .notification_action = api_notification_action,
     .ipc_action = awl_config_ipc_action,
+    .ipc_actions = awl_config_ipc_actions,
     .redraw = api_redraw,
 };
 

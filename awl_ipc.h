@@ -15,6 +15,10 @@
  *     busctl --user call org.awl /org/awl org.awl Action ss volume 0.05
  *     busctl --user call org.awl /org/awl org.awl Action ss spawn "foot -e htop"
  *
+ * ``List() -> as`` names the actions Action runs now::
+ *
+ *     busctl --user call org.awl /org/awl org.awl List
+ *
  * Stopping it from an action is fine as long as that goes through
  * plugin_restart: the reload that applies the config runs from an idle
  * callback, not inside the call. The name is requested with
