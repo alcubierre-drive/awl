@@ -26,15 +26,26 @@ static void border_clock_mark( struct wlr_scene_buffer *r[2], struct wlr_buffer 
 static void border_clock_mon( awl_server_t *srv, Monitor *m, int show );
 static void border_clock_place( awl_server_t *srv, struct wlr_scene_buffer *clock[2][2], struct wlr_box box, int bw );
 static int border_clock_tick( void *data );
+static inline void client_get_clip( Client *c, struct wlr_box *clip );
+static inline void client_get_geometry( Client *c, struct wlr_box *geom );
+static inline Client *client_get_parent( Client *c );
+static inline int client_has_children( Client *c );
+static inline int client_is_float_type( Client *c );
+static inline int client_is_x11( Client *c );
+static inline void client_send_close( Client *c );
+static inline uint32_t client_set_bounds( Client *c, int32_t width, int32_t height );
+static inline void client_set_fullscreen( Client *c, int fullscreen );
+static inline uint32_t client_set_size( Client *c, uint32_t width, uint32_t height );
+static inline void client_set_tiled( Client *c, uint32_t edges );
+static inline int client_wants_fullscreen( Client *c );
 static void commit_notify( struct wl_listener *listener, void *data );
 static void commit_popup( struct wl_listener *listener, void *data );
 static void destroy_popup_listener( struct wl_listener *listener, void *data );
 static void destroy_decoration( struct wl_listener *listener, void *data );
 static void maximize_notify( struct wl_listener *listener, void *data );
 static void request_decoration_mode( struct wl_listener *listener, void *data );
-static void set_on_top( awl_server_t *srv, Client* c, int on_top );
 
-void apply_bounds( Client *c, struct wlr_box *bbox ) {
+static void apply_bounds( Client *c, struct wlr_box *bbox ) {
     /* set minimum possible */
     c->geom.width = MAX(1 + 2 * (int)c->bw, c->geom.width);
     c->geom.height = MAX(1 + 2 * (int)c->bw, c->geom.height);
@@ -52,7 +63,13 @@ void apply_bounds( Client *c, struct wlr_box *bbox ) {
 void scene_buffer_set_opacity( struct wlr_scene_buffer *buffer, int sx, int sy, void *data ) {
     Client *c = data;
     (void)sx; (void)sy;
-    if (c && c->one_minus_alpha != 0 && c->blur) {
+    if (!c) return;
+    if (c->radius) {
+        struct wlr_scene_surface *scene_surface = wlr_scene_surface_try_from_buffer(buffer);
+        if (scene_surface && scene_surface->surface == client_surface(c))
+            wlr_scene_buffer_set_corner_radius(buffer, c->is_fullscreen ? 0 : c->radius);
+    }
+    if (c->one_minus_alpha != 0 && c->blur) {
         struct wlr_scene_surface *scene_surface = wlr_scene_surface_try_from_buffer(buffer);
         if (!scene_surface) return;
 
@@ -67,7 +84,7 @@ void scene_buffer_set_opacity( struct wlr_scene_buffer *buffer, int sx, int sy, 
     }
 }
 
-void apply_rules( awl_server_t *srv, Client *c ) {
+static void apply_rules( awl_server_t *srv, Client *c ) {
     /* rule matching */
     uint32_t new_tags = 0;
     Monitor *mon = srv->out.sel_mon;
@@ -83,8 +100,8 @@ void apply_rules( awl_server_t *srv, Client *c ) {
                 && (!r->xdg_tag || strstr(c->xdg_tag, r->xdg_tag))) {
             c->is_floating = r->is_floating;
             new_tags |= r->tags;
-            if (r->monitor >= 0 && r->monitor < srv->out.nmons)
-                mon = srv->out.mons[r->monitor];
+            if (r->monitor && r->monitor <= srv->out.nmons)
+                mon = srv->out.mons[r->monitor-1];
             if (c->is_floating || !selected_layout(mon)->arrange) {
                 /* client is floating or in floating layout */
                 if (r->w != 0 && r->h != 0) {
@@ -99,7 +116,13 @@ void apply_rules( awl_server_t *srv, Client *c ) {
             c->inhibit_idle |= r->inhibit_idle;
             c->self_resize |= r->self_resize;
             if (r->blur && !c->blur) attach_blur(srv->cfg, c);
+            c->bw = r->borderwidth ? r->borderwidth-1u : srv->cfg->border_px;
+            c->radius = r->radius;
         }
+    }
+    if (c->radius) {
+        c->bw = 0;
+        if (c->blur) wlr_scene_blur_set_corner_radius(c->blur, c->radius);
     }
 
     c->is_floating |= client_is_float_type(c);
@@ -107,7 +130,7 @@ void apply_rules( awl_server_t *srv, Client *c ) {
     if (rbox.width) resize(srv, c, rbox, 1);
 }
 
-void attach_blur( const awl_config_t *cfg, Client *c ) {
+static void attach_blur( const awl_config_t *cfg, Client *c ) {
     if (!c) return;
     struct wlr_scene_tree* tree = c->one_minus_alpha == 0 ? c->scene : c->scene_surface;
     if (!tree) return;
@@ -117,12 +140,13 @@ void attach_blur( const awl_config_t *cfg, Client *c ) {
         wlr_scene_blur_set_strength(c->blur, cfg->blur.strength);
         wlr_scene_blur_set_alpha(c->blur, cfg->blur.alpha);
         wlr_scene_blur_set_should_only_blur_bottom_layer(c->blur, 0);
+        wlr_scene_blur_set_corner_radius(c->blur, c->radius);
         wlr_scene_node_lower_to_bottom(&c->blur->node);
         wlr_scene_node_set_enabled(&c->blur->node, 1);
     }
 }
 
-void commit_notify( struct wl_listener *listener, void *data ) {
+static void commit_notify( struct wl_listener *listener, void *data ) {
     Client *c = wl_container_of(listener, c, commit);
     awl_server_t *srv = c->srv;
     (void)data;
@@ -176,7 +200,7 @@ void commit_notify( struct wl_listener *listener, void *data ) {
         c->resize = 0;
 }
 
-void commit_popup( struct wl_listener *listener, void *data ) {
+static void commit_popup( struct wl_listener *listener, void *data ) {
     struct wlr_surface *surface = data;
     struct wlr_xdg_popup *popup = wlr_xdg_popup_try_from_wlr_surface(surface);
     LayerSurface *l = NULL;
@@ -308,7 +332,7 @@ void create_popup( struct wl_listener *listener, void *data ) {
     wl_signal_add(&popup->base->surface->events.destroy, &p_listener->destroy);
 }
 
-void destroy_decoration( struct wl_listener *listener, void *data ) {
+static void destroy_decoration( struct wl_listener *listener, void *data ) {
     Client *c = wl_container_of(listener, c, destroy_decoration);
     (void)data;
 
@@ -365,11 +389,19 @@ void focus_client( awl_server_t *srv, Client *c, int lift ) {
 
     /* Put the new client atop the focus stack and select its monitor */
     if (c && !client_is_unmanaged(c)) {
-        /* the previous top has the selected border, also when it doesn't have
-         * the keyboard (a popup took it), so old below is NULL */
-        Client *prev = wl_container_of(srv->clients.focus_order.next, prev, focus_link);
-        if (prev != c && !prev->is_urgent)
-            client_set_border_color(prev, (float[])RGBA(srv->clients.borders[BorderNorm]));
+        /* the previous top has the selected border and is activated, also when
+         * it doesn't have the keyboard (a popup took it), so old below is NULL;
+         * a just mapped c is on top already (map_notify()) */
+        Client *prev;
+        wl_list_for_each(prev, &srv->clients.focus_order, focus_link)
+            if (prev != c)
+                break;
+        if (&prev->focus_link != &srv->clients.focus_order) {
+            if (!prev->is_urgent)
+                client_set_border_color(prev, (float[])RGBA(srv->clients.borders[BorderNorm]));
+            if (client_surface(prev) != old)
+                client_activate_surface(client_surface(prev), 0);
+        }
         wl_list_remove(&c->focus_link);
         wl_list_insert(&srv->clients.focus_order, &c->focus_link);
         srv->out.sel_mon = c->mon;
@@ -427,43 +459,42 @@ void focus_client( awl_server_t *srv, Client *c, int lift ) {
     client_activate_surface(client_surface(c), 1);
 }
 
-void focus_stack( awl_server_t *srv, const Arg *arg ) {
-    /* Focus the next or previous client (in tiling order) on sel_mon */
-    Client *c, *sel = focus_top(srv, srv->out.sel_mon);
-    if (!sel || (sel->is_fullscreen && !client_has_children(sel)))
+void focus_stack_next( awl_server_t *srv, Client *sel, int dir ) {
+    Client *c;
+    if (sel->is_fullscreen && !client_has_children(sel))
         return;
-    if (arg->i > 0) {
+    if (dir > 0) {
         wl_list_for_each(c, &sel->link, link) {
             if (&c->link == &srv->clients.list)
                 continue; /* wrap past the sentinel node */
-            if (VISIBLE_ON_ACTIVE(c, srv->out.sel_mon))
+            if (VISIBLE_ON_ACTIVE(c, sel->mon))
                 break; /* found it */
         }
     } else {
         wl_list_for_each_reverse(c, &sel->link, link) {
             if (&c->link == &srv->clients.list)
                 continue; /* wrap past the sentinel node */
-            if (VISIBLE_ON_ACTIVE(c, srv->out.sel_mon))
+            if (VISIBLE_ON_ACTIVE(c, sel->mon))
                 break; /* found it */
         }
     }
-    /* If only one client is visible on sel_mon, then c == sel */
+    /* If only one client is visible on its monitor, then c == sel */
     focus_client(srv, c, 1);
 }
 
-void move_stack( awl_server_t *srv, const Arg *arg ) {
-    Client *c, *sel = focus_top(srv, srv->out.sel_mon);
+void move_stack_next( awl_server_t *srv, Client *sel, int dir ) {
+    Client *c;
 
-    if (!sel || wl_list_length(&srv->clients.list) <= 1)
+    if (wl_list_length(&srv->clients.list) <= 1)
         return;
 
-    if (arg->i > 0) {
+    if (dir > 0) {
         wl_list_for_each(c, &sel->link, link) {
             if (&c->link == &srv->clients.list) {
                 c = wl_container_of(&srv->clients.list, c, link);
                 break; /* wrap past the sentinel node */
             }
-            if (VISIBLE_ON(c, srv->out.sel_mon) || &c->link == &srv->clients.list) {
+            if (VISIBLE_ON(c, sel->mon) || &c->link == &srv->clients.list) {
                 break; /* found it */
             }
         }
@@ -473,7 +504,7 @@ void move_stack( awl_server_t *srv, const Arg *arg ) {
                 c = wl_container_of(&srv->clients.list, c, link);
                 break; /* wrap past the sentinel node */
             }
-            if (VISIBLE_ON(c, srv->out.sel_mon) || &c->link == &srv->clients.list) {
+            if (VISIBLE_ON(c, sel->mon) || &c->link == &srv->clients.list) {
                 break; /* found it */
             }
         }
@@ -483,7 +514,7 @@ void move_stack( awl_server_t *srv, const Arg *arg ) {
 
     wl_list_remove(&sel->link);
     wl_list_insert(&c->link, &sel->link);
-    arrange(srv, srv->out.sel_mon);
+    arrange(srv, sel->mon);
 }
 
 Client *focus_top( awl_server_t *srv, Monitor *m ) {
@@ -502,14 +533,9 @@ void fullscreen_notify( struct wl_listener *listener, void *data ) {
     set_fullscreen(srv, c, client_wants_fullscreen(c));
 }
 
-void kill_client( awl_server_t *srv, const Arg *arg ) {
-    /* arg->i 0: asks the window to close, which a hung client never answers;
-     * else: kills the client's process (SIGKILL), its windows go with it */
-    Client *sel = focus_top(srv, srv->out.sel_mon);
+void client_kill( awl_server_t *srv, Client *sel, int sig ) {
     pid_t pid = 0;
-    if (!sel)
-        return;
-    if (!arg->i) {
+    if (!sig) {
         client_send_close(sel);
         return;
     }
@@ -552,7 +578,7 @@ void kill_client( awl_server_t *srv, const Arg *arg ) {
         }
     }
     awl_log_printf("kill_client: killing %d (\"%s\")\n", (int)pid, client_get_title(sel));
-    kill(pid, arg->i < 0 ? -arg->i : SIGKILL);
+    kill(pid, sig);
 }
 
 void map_notify( struct wl_listener *listener, void *data ) {
@@ -628,7 +654,7 @@ unset_fullscreen:
     }
 }
 
-void maximize_notify( struct wl_listener *listener, void *data ) {
+static void maximize_notify( struct wl_listener *listener, void *data ) {
     /* This event is raised when a client would like to maximize itself,
      * typically because the user clicked on the maximize button on
      * client-side decorations. awl doesn't support maximization, but
@@ -645,7 +671,7 @@ void maximize_notify( struct wl_listener *listener, void *data ) {
         wlr_xdg_surface_schedule_configure(c->surface.xdg);
 }
 
-void request_decoration_mode( struct wl_listener *listener, void *data ) {
+static void request_decoration_mode( struct wl_listener *listener, void *data ) {
     Client *c = wl_container_of(listener, c, set_decoration_mode);
     (void)data;
     if (c->surface.xdg->initialized)
@@ -831,10 +857,10 @@ static void border_clock_mon( awl_server_t *srv, Monitor *m, int show ) {
         wlr_scene_node_raise_to_top(&m->clock[i / 2][i % 2]->node);
 }
 
-void border_clock_mode( awl_server_t *srv, const Arg *arg ) {
+void set_border_clock_mode( awl_server_t *srv, int mode ) {
     int cur = srv->clients.clock_mode_set ? srv->clients.clock_mode
             : (int)srv->cfg->border_clock.mode;
-    srv->clients.clock_mode = (arg->i < 0 ? (cur + 1) : arg->i) % BORDER_CLOCK_COUNT;
+    srv->clients.clock_mode = (mode < 0 ? (cur + 1) : mode) % BORDER_CLOCK_COUNT;
     srv->clients.clock_mode_set = 1;
     border_clock(srv);
 }
@@ -953,10 +979,16 @@ void set_floating( awl_server_t *srv, Client *c, int floating ) {
 }
 
 void set_fullscreen( awl_server_t *srv, Client *c, int fullscreen ) {
+    int was_fullscreen = c->is_fullscreen;
     c->is_fullscreen = fullscreen;
     if (!c->mon || !client_surface(c)->mapped)
         return;
-    c->bw = fullscreen ? 0 : srv->cfg->border_px;
+    /* set_mon() calls this unchanged: a rule's width stays until fullscreen
+     * is left, which ends at the default */
+    if (fullscreen)
+        c->bw = 0;
+    else if (was_fullscreen)
+        c->bw = c->radius ? 0 : srv->cfg->border_px;
     client_set_fullscreen(c, fullscreen);
     wlr_scene_node_reparent(&c->scene->node, srv->layers[c->is_fullscreen
             ? LyrFS : c->is_floating ? LyrFloat : LyrTile]);
@@ -973,15 +1005,8 @@ void set_fullscreen( awl_server_t *srv, Client *c, int fullscreen ) {
     bars_dirty(srv);
 }
 
-void change_opacity( awl_server_t *srv, const Arg *arg ) {
-    if (!srv->out.sel_mon) return;
-    if (!arg) return;
-    float change = arg->i > 0 ? 0.1 : -0.1;
-    Client *c = focus_top(srv, srv->out.sel_mon);
-    if (!c) return;
-    c->one_minus_alpha -= change;
-    c->one_minus_alpha = MAX(c->one_minus_alpha, 0.0);
-    c->one_minus_alpha = MIN(c->one_minus_alpha, 1.0);
+void set_opacity( awl_server_t *srv, Client *c, float one_minus_alpha ) {
+    c->one_minus_alpha = MIN(MAX(one_minus_alpha, 0.0f), 1.0f);
     if (!c->blur) attach_blur(srv->cfg, c);
 }
 
@@ -1007,36 +1032,11 @@ void set_mon( awl_server_t *srv, Client *c, Monitor *m, uint32_t new_tags ) {
     focus_client(srv, focus_top(srv, srv->out.sel_mon), 1);
 }
 
-void toggle_border( awl_server_t *srv, const Arg *arg ) {
-    Client* sel = focus_top(srv, srv->out.sel_mon);
-    (void)arg;
-    if (sel && !sel->is_fullscreen) {
-        sel->bw = sel->bw ? 0 : srv->cfg->border_px;
-        arrange(srv, srv->out.sel_mon);
-    }
-}
-
-void change_border_width( awl_server_t *srv, const Arg *arg ) {
-    Client* sel = focus_top(srv, srv->out.sel_mon);
-    if (sel && !sel->is_fullscreen) {
-        sel->bw = MIN(MAX((int)sel->bw + arg->i, 0), AWL_MAX_BORDER_WIDTH);
-        arrange(srv, srv->out.sel_mon);
-    }
-}
-
-void toggle_floating( awl_server_t *srv, const Arg *arg ) {
-    Client *sel = focus_top(srv, srv->out.sel_mon);
-    (void)arg;
-    /* return if fullscreen */
-    if (sel && !sel->is_fullscreen)
-        set_floating(srv, sel, !sel->is_floating);
-}
-
-void toggle_fullscreen( awl_server_t *srv, const Arg *arg ) {
-    Client *sel = focus_top(srv, srv->out.sel_mon);
-    (void)arg;
-    if (sel)
-        set_fullscreen(srv, sel, !sel->is_fullscreen);
+void set_border_width( awl_server_t *srv, Client *c, int bw ) {
+    if (c->is_fullscreen || c->radius)
+        return;
+    c->bw = MIN(MAX(bw, 0), AWL_MAX_BORDER_WIDTH);
+    arrange(srv, c->mon);
 }
 
 void unmap_notify( struct wl_listener *listener, void *data ) {
@@ -1125,53 +1125,32 @@ void set_on_top( awl_server_t *srv, Client* c, int on_top ) {
     bars_dirty(srv);
 }
 
-void toggle_on_top( awl_server_t *srv, const Arg* arg ) {
-    (void)arg;
-    Client* sel = focus_top(srv, srv->out.sel_mon);
-    if (sel && !sel->is_fullscreen) set_on_top(srv, sel, !sel->is_on_top);
-}
-
 void client_set_visible( awl_server_t *srv, Client *c, int visible ) {
     c->is_visible = !!visible;
     if (c->mon)
         arrange(srv, c->mon);
 }
 
-void minimize( awl_server_t *srv, const Arg* arg ) {
-    (void)arg;
-    Client* sel = focus_top(srv, srv->out.sel_mon);
-    if (!sel) return;
-    sel->is_visible = 0;
-    focus_client(srv, focus_top(srv, srv->out.sel_mon), 1);
-    arrange(srv, sel->mon);
+void set_minimized( awl_server_t *srv, Client *c, int minimized ) {
+    c->is_visible = !minimized;
+    focus_client(srv, minimized ? focus_top(srv, c->mon) : c, 1);
+    arrange(srv, c->mon);
     bars_dirty(srv);
 }
 
-void unminimize( awl_server_t *srv, const Arg* arg ) {
-    Client *c = NULL;
-    int found_client = 0;
-    (void)arg;
-    wl_list_for_each(c, &srv->clients.focus_order, focus_link) {
-        if (VISIBLE_ON(c, srv->out.sel_mon) && !c->is_visible) {
-            c->is_visible = 1;
-            found_client = 1;
-            break;
-        }
-    }
-    if (!found_client) return;
-    focus_client(srv, c, 1);
-    arrange(srv, srv->out.sel_mon);
-    bars_dirty(srv);
+Client *hidden_top( awl_server_t *srv, Monitor *m ) {
+    Client *c;
+    wl_list_for_each(c, &srv->clients.focus_order, focus_link)
+        if (VISIBLE_ON(c, m) && !c->is_visible)
+            return c;
+    return NULL;
 }
 
-void maximize( awl_server_t *srv, const Arg* arg ) {
-    Client* sel = focus_top(srv, srv->out.sel_mon);
-    (void)arg;
-    if (!sel) return;
-    sel->is_maximized = !sel->is_maximized;
-    if (sel->is_maximized)
-        sel->geom = sel->mon->w;
-    arrange(srv, sel->mon);
+void set_maximized( awl_server_t *srv, Client *c, int maximized ) {
+    c->is_maximized = !!maximized;
+    if (c->is_maximized)
+        c->geom = c->mon->w;
+    arrange(srv, c->mon);
     bars_dirty(srv);
 }
 
@@ -1182,7 +1161,7 @@ void clients_configure( awl_server_t *srv ) {
     if (srv->cfg->border_px != srv->clients.applied_border_px) {
         Monitor *m;
         wl_list_for_each(c, &srv->clients.list, link) {
-            if (c->is_fullscreen || c->bw != srv->clients.applied_border_px)
+            if (c->is_fullscreen || c->radius || c->bw != srv->clients.applied_border_px)
                 continue;
             c->bw = srv->cfg->border_px;
             if (c->mon)
@@ -1212,4 +1191,349 @@ void clients_configure( awl_server_t *srv ) {
     /* the config's border clock mode again */
     srv->clients.clock_mode_set = 0;
     border_clock(srv);
+}
+
+/*
+ * The helpers that tell xdg-shell and XWayland clients apart: unavoidable
+ * suck, consolidated in one place and not meant to be pretty. Those only
+ * used here are static inline; the others (awl_client.h) get inlined by
+ * LTO.
+ */
+
+static inline int client_is_x11( Client *c ) {
+    (void)c;
+#ifdef XWAYLAND
+    return c->type == X11;
+#endif
+    return 0;
+}
+
+struct wlr_surface *client_surface( Client *c ) {
+#ifdef XWAYLAND
+    if (client_is_x11(c))
+        return c->surface.xwayland->surface;
+#endif
+    return c->surface.xdg->surface;
+}
+
+int toplevel_from_wlr_surface( struct wlr_surface *s, Client **pc, LayerSurface **pl ) {
+    struct wlr_xdg_surface *xdg_surface;
+    struct wlr_layer_surface_v1 *layer_surface;
+    Client *c = NULL;
+    LayerSurface *l = NULL;
+    int type = -1;
+
+    if (!s)
+        return -1;
+    struct wlr_surface *root_surface = wlr_surface_get_root_surface(s);
+
+#ifdef XWAYLAND
+    struct wlr_xwayland_surface *xsurface = wlr_xwayland_surface_try_from_wlr_surface(root_surface);
+    if (xsurface) {
+        c = xsurface->data;
+        type = c->type;
+        goto end;
+    }
+#endif
+
+    if ((layer_surface = wlr_layer_surface_v1_try_from_wlr_surface(root_surface))) {
+        l = layer_surface->data;
+        type = LayerShell;
+        goto end;
+    }
+
+    xdg_surface = wlr_xdg_surface_try_from_wlr_surface(root_surface);
+    while (xdg_surface) {
+        switch (xdg_surface->role) {
+        case WLR_XDG_SURFACE_ROLE_POPUP: {
+            if (!xdg_surface->popup || !xdg_surface->popup->parent)
+                return -1;
+            struct wlr_surface *parent = xdg_surface->popup->parent;
+            if (!(xdg_surface = wlr_xdg_surface_try_from_wlr_surface(parent)))
+                return toplevel_from_wlr_surface(parent, pc, pl);
+            break;
+        }
+        case WLR_XDG_SURFACE_ROLE_TOPLEVEL:
+            c = xdg_surface->data;
+            type = c->type;
+            goto end;
+        case WLR_XDG_SURFACE_ROLE_NONE:
+            return -1;
+        }
+    }
+
+end:
+    if (pl)
+        *pl = l;
+    if (pc)
+        *pc = c;
+    return type;
+}
+
+void client_activate_surface( struct wlr_surface *s, int activated ) {
+    struct wlr_xdg_toplevel *toplevel;
+#ifdef XWAYLAND
+    struct wlr_xwayland_surface *xsurface;
+    if ((xsurface = wlr_xwayland_surface_try_from_wlr_surface(s))) {
+        wlr_xwayland_surface_activate(xsurface, activated);
+        return;
+    }
+#endif
+    if ((toplevel = wlr_xdg_toplevel_try_from_wlr_surface(s)))
+        wlr_xdg_toplevel_set_activated(toplevel, activated);
+}
+
+static inline uint32_t client_set_bounds( Client *c, int32_t width, int32_t height ) {
+#ifdef XWAYLAND
+    if (client_is_x11(c))
+        return 0;
+#endif
+    if (wl_resource_get_version(c->surface.xdg->toplevel->resource) >=
+            XDG_TOPLEVEL_CONFIGURE_BOUNDS_SINCE_VERSION && width >= 0 && height >= 0
+            && (c->bounds.width != width || c->bounds.height != height)) {
+        c->bounds.width = width;
+        c->bounds.height = height;
+        return wlr_xdg_toplevel_set_bounds(c->surface.xdg->toplevel, width, height);
+    }
+    return 0;
+}
+
+const char *client_get_appid( Client *c ) {
+#ifdef XWAYLAND
+    if (client_is_x11(c))
+        return c->surface.xwayland->class ? c->surface.xwayland->class : "broken";
+#endif
+    return c->surface.xdg->toplevel->app_id ? c->surface.xdg->toplevel->app_id : "broken";
+}
+
+static inline void client_get_clip( Client *c, struct wlr_box *clip ) {
+    *clip = (struct wlr_box){
+        .x = 0,
+        .y = 0,
+        .width = c->geom.width - c->bw,
+        .height = c->geom.height - c->bw,
+    };
+
+#ifdef XWAYLAND
+    if (client_is_x11(c))
+        return;
+#endif
+
+    clip->x = c->surface.xdg->geometry.x;
+    clip->y = c->surface.xdg->geometry.y;
+}
+
+static inline void client_get_geometry( Client *c, struct wlr_box *geom ) {
+#ifdef XWAYLAND
+    if (client_is_x11(c)) {
+        geom->x = c->surface.xwayland->x;
+        geom->y = c->surface.xwayland->y;
+        geom->width = c->surface.xwayland->width;
+        geom->height = c->surface.xwayland->height;
+        return;
+    }
+#endif
+    *geom = c->surface.xdg->geometry;
+}
+
+static inline Client *client_get_parent( Client *c ) {
+    Client *p = NULL;
+#ifdef XWAYLAND
+    if (client_is_x11(c)) {
+        if (c->surface.xwayland->parent)
+            toplevel_from_wlr_surface(c->surface.xwayland->parent->surface, &p, NULL);
+        return p;
+    }
+#endif
+    if (c->surface.xdg->toplevel->parent)
+        toplevel_from_wlr_surface(c->surface.xdg->toplevel->parent->base->surface, &p, NULL);
+    return p;
+}
+
+static inline int client_has_children( Client *c ) {
+#ifdef XWAYLAND
+    if (client_is_x11(c))
+        return !wl_list_empty(&c->surface.xwayland->children);
+#endif
+    /* surface.xdg->link is never empty because it always contains at least the
+     * surface itself. */
+    return wl_list_length(&c->surface.xdg->link) > 1;
+}
+
+const char *client_get_title( Client *c ) {
+#ifdef XWAYLAND
+    if (client_is_x11(c))
+        return c->surface.xwayland->title ? c->surface.xwayland->title : "broken";
+#endif
+    return c->surface.xdg->toplevel->title ? c->surface.xdg->toplevel->title : "broken";
+}
+
+static inline int client_is_float_type( Client *c ) {
+#ifdef XWAYLAND
+    if (client_is_x11(c)) {
+        struct wlr_xwayland_surface *surface = c->surface.xwayland;
+        xcb_size_hints_t *size_hints = surface->size_hints;
+        if (surface->modal)
+            return 1;
+
+        if (wlr_xwayland_surface_has_window_type(surface, WLR_XWAYLAND_NET_WM_WINDOW_TYPE_DIALOG)
+                || wlr_xwayland_surface_has_window_type(surface, WLR_XWAYLAND_NET_WM_WINDOW_TYPE_SPLASH)
+                || wlr_xwayland_surface_has_window_type(surface, WLR_XWAYLAND_NET_WM_WINDOW_TYPE_TOOLBAR)
+                || wlr_xwayland_surface_has_window_type(surface, WLR_XWAYLAND_NET_WM_WINDOW_TYPE_UTILITY)) {
+            return 1;
+        }
+
+        return size_hints && size_hints->min_width > 0 && size_hints->min_height > 0
+            && (size_hints->max_width == size_hints->min_width
+                || size_hints->max_height == size_hints->min_height);
+    }
+#endif
+
+    struct wlr_xdg_toplevel *toplevel = c->surface.xdg->toplevel;
+    struct wlr_xdg_toplevel_state state = toplevel->current;
+    return toplevel->parent || (state.min_width != 0 && state.min_height != 0
+        && (state.min_width == state.max_width
+            || state.min_height == state.max_height));
+}
+
+int client_is_rendered_on_mon( Client *c, Monitor *m ) {
+    /* This is needed for when you don't want to check formal assignment,
+     * but rather actual displaying of the pixels.
+     * Usually VISIBLE_ON suffices and is also faster. */
+    struct wlr_surface_output *s;
+    int unused_lx, unused_ly;
+    if (!wlr_scene_node_coords(&c->scene->node, &unused_lx, &unused_ly))
+        return 0;
+    wl_list_for_each(s, &client_surface(c)->current_outputs, link)
+        if (s->output == m->wlr_output)
+            return 1;
+    return 0;
+}
+
+int client_is_stopped( Client *c ) {
+    int pid;
+    siginfo_t in = {0};
+#ifdef XWAYLAND
+    if (client_is_x11(c))
+        return 0;
+#endif
+
+    wl_client_get_credentials(c->surface.xdg->client->client, &pid, NULL, NULL);
+    if (waitid(P_PID, pid, &in, WNOHANG|WCONTINUED|WSTOPPED|WNOWAIT) < 0) {
+        /* This process is not our child process, while is very unlikely that
+         * it is stopped, in order to do not skip frames, assume that it is. */
+        if (errno == ECHILD)
+            return 1;
+    } else if (in.si_pid) {
+        if (in.si_code == CLD_STOPPED || in.si_code == CLD_TRAPPED)
+            return 1;
+        if (in.si_code == CLD_CONTINUED)
+            return 0;
+    }
+
+    return 0;
+}
+
+int client_is_unmanaged( Client *c ) {
+    (void)c;
+#ifdef XWAYLAND
+    if (client_is_x11(c))
+        return c->surface.xwayland->override_redirect;
+#endif
+    return 0;
+}
+
+void client_notify_enter( awl_server_t *srv, struct wlr_surface *s, struct wlr_keyboard *kb ) {
+    if (kb)
+        wlr_seat_keyboard_notify_enter(srv->seat, s, kb->keycodes,
+                kb->num_keycodes, &kb->modifiers);
+    else
+        wlr_seat_keyboard_notify_enter(srv->seat, s, NULL, 0, NULL);
+}
+
+static inline void client_send_close( Client *c ) {
+#ifdef XWAYLAND
+    if (client_is_x11(c)) {
+        wlr_xwayland_surface_close(c->surface.xwayland);
+        return;
+    }
+#endif
+    wlr_xdg_toplevel_send_close(c->surface.xdg->toplevel);
+}
+
+void client_set_border_color( Client *c, const float color[static 4] ) {
+    for (int i = 0; i < 4; i++)
+        wlr_scene_rect_set_color(c->border[i], color);
+}
+
+static inline void client_set_fullscreen( Client *c, int fullscreen ) {
+#ifdef XWAYLAND
+    if (client_is_x11(c)) {
+        wlr_xwayland_surface_set_fullscreen(c->surface.xwayland, fullscreen);
+        return;
+    }
+#endif
+    wlr_xdg_toplevel_set_fullscreen(c->surface.xdg->toplevel, fullscreen);
+}
+
+void client_set_scale( struct wlr_surface *s, float scale ) {
+    wlr_fractional_scale_v1_notify_scale(s, scale);
+    wlr_surface_set_preferred_buffer_scale(s, (int32_t)ceilf(scale));
+}
+
+static inline uint32_t client_set_size( Client *c, uint32_t width, uint32_t height ) {
+#ifdef XWAYLAND
+    if (client_is_x11(c)) {
+        wlr_xwayland_surface_configure(c->surface.xwayland,
+                c->geom.x + c->bw, c->geom.y + c->bw, width, height);
+        return 0;
+    }
+#endif
+    if ((int32_t)width == c->surface.xdg->toplevel->current.width
+            && (int32_t)height == c->surface.xdg->toplevel->current.height)
+        return 0;
+    return wlr_xdg_toplevel_set_size(c->surface.xdg->toplevel, (int32_t)width, (int32_t)height);
+}
+
+static inline void client_set_tiled( Client *c, uint32_t edges ) {
+#ifdef XWAYLAND
+    if (client_is_x11(c)) {
+        wlr_xwayland_surface_set_maximized(c->surface.xwayland,
+                edges != WLR_EDGE_NONE, edges != WLR_EDGE_NONE);
+        return;
+    }
+#endif
+    if (wl_resource_get_version(c->surface.xdg->toplevel->resource)
+            >= XDG_TOPLEVEL_STATE_TILED_RIGHT_SINCE_VERSION) {
+        wlr_xdg_toplevel_set_tiled(c->surface.xdg->toplevel, edges);
+    } else {
+        wlr_xdg_toplevel_set_maximized(c->surface.xdg->toplevel, edges != WLR_EDGE_NONE);
+    }
+}
+
+void client_set_suspended( Client *c, int suspended ) {
+#ifdef XWAYLAND
+    if (client_is_x11(c))
+        return;
+#endif
+
+    wlr_xdg_toplevel_set_suspended(c->surface.xdg->toplevel, suspended);
+}
+
+int client_wants_focus( Client *c ) {
+    (void)c;
+#ifdef XWAYLAND
+    return client_is_unmanaged(c)
+        && wlr_xwayland_surface_override_redirect_wants_focus(c->surface.xwayland)
+        && wlr_xwayland_surface_icccm_input_model(c->surface.xwayland) != WLR_ICCCM_INPUT_MODEL_NONE;
+#endif
+    return 0;
+}
+
+static inline int client_wants_fullscreen( Client *c ) {
+#ifdef XWAYLAND
+    if (client_is_x11(c))
+        return c->surface.xwayland->fullscreen;
+#endif
+    return c->surface.xdg->toplevel->requested.fullscreen;
 }

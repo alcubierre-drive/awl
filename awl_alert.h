@@ -19,7 +19,7 @@ typedef enum {
      * :c:func:`logind_update`): no lock on ``loginctl lock-session``, or none
      * before suspend */
     AwlAlertLogind,
-    /** the locker :c:func:`lock_screen` started exited before it ever locked: a
+    /** the locker :c:func:`lock_start` started exited before it ever locked: a
      * wrong :c:member:`cfg->lock.locker <awl_config_t.lock.locker>`, or it crashed */
     AwlAlertLocker,
     /** how many there are */

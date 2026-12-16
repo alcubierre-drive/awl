@@ -50,6 +50,15 @@ void destroy_lock_surface( struct wl_listener *listener, void *data );
 void lock_shown( awl_server_t *srv, Monitor *m );
 /** the output layout changed: the blur covers it all */
 void lock_resize( awl_server_t *srv );
+/** Starts :c:member:`cfg->lock.locker <awl_config_t.lock.locker>`, unless a
+ * lock is in place (a locker holds it) or the one started last is still running
+ * and yet to lock. While locked without a lock (the locker crashed), a new
+ * locker takes over; awl starts one itself then too (:c:func:`lock_recover`). A
+ * locker that doesn't lock within :c:macro:`LOCKER_START_MS` is stopped
+ * (:c:func:`locker_late`). awlock, :c:macro:`AWL_LOCKER`, is part of awl: a
+ * fork of the lock helper (awl_lockhelper.h), on a socket awl made its client
+ * of. Any other locker is looked for in ``PATH``. */
+void lock_start( awl_server_t *srv );
 /** a key was pressed while locked */
 void lock_keystroke( awl_server_t *srv );
 /** pid, a child, exited: if it was the locker, it may never have locked;

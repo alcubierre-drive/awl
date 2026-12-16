@@ -16,6 +16,9 @@
 #include "tray_menu.h"
 #include "sni.h"
 
+/** frees snap with its entries' strings (sni_menu.c); NULL is a no-op */
+void awl_tray_menu_snap_free( awl_tray_menu_snap_t* snap );
+
 /** an item's com.canonical.dbusmenu: its layout and the requests for it; opaque */
 typedef struct sni_menu sni_menu_t;
 
@@ -40,30 +43,3 @@ sni_menu_t* sni_menu_find( awl_sni_t* s, uint64_t serial );
 void sni_menu_request( sni_menu_t* menu, uint32_t gen );
 /** tray_menu_window.c's :c:func:`awl_tray_menu_event`, on the loop */
 void sni_menu_event( sni_menu_t* menu, int32_t id, const char* event );
-
-/* ---- plugins/sni.c's, for the menus ---- */
-
-/** s's menus */
-sni_menus_t* sni_menus( awl_sni_t* s );
-/** s's icon themes, current */
-awl_icons_t* sni_themes( awl_sni_t* s );
-/** hand snap to the main thread (tray_menu_window.c) */
-void sni_to_main_snap( awl_sni_t* s, awl_tray_menu_snap_t* snap );
-/** tell the main thread (tray_menu_window.c) that serial's menu is gone */
-void sni_to_main_gone( awl_sni_t* s, uint64_t serial );
-
-/** what an asynchronous call's callback gets as its userdata: the tray,
- * and a number to find what the call was for (a serial, say), which may
- * be gone by the time it is answered */
-typedef struct sni_cookie_t {
-    awl_sni_t* s;
-    uint64_t v;
-} sni_cookie_t;
-
-/** sd_bus_call_method_async() with a cookie of s and v as callback's
- * userdata, freed with the call (answered or not) */
-int sni_call_method_async( awl_sni_t* s, uint64_t v, sd_bus* bus, const char* destination, const char* path,
-                           const char* interface, const char* member, sd_bus_message_handler_t callback,
-                           const char* types, ... );
-/** sd_bus_call_async() of call, alike */
-int sni_call_async( awl_sni_t* s, uint64_t v, sd_bus* bus, sd_bus_message* call, sd_bus_message_handler_t callback );

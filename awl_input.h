@@ -41,10 +41,10 @@ void create_idle_inhibitor( struct wl_listener *listener, void *data );
  * org.freedesktop.ScreenSaver cookie (awl_screensaver.h) keeps the outputs on, and holds off
  * :c:member:`awl_config_t.on_idle`; exclude is going */
 void check_idle_inhibitor( awl_server_t *srv, struct wlr_surface *exclude );
-/** the :c:enum:`awl_idle_mode` :c:member:`arg->i <Arg.i>`, or with -1 the
- * next one; any other value is ignored */
-void toggle_idle_inhibit( awl_server_t *srv, const Arg *arg );
-/** the :c:enum:`awl_idle_mode` :c:func:`toggle_idle_inhibit` set */
+/** the :c:enum:`awl_idle_mode` mode, or with -1 the next one; any other
+ * value is ignored */
+void set_idle_mode( awl_server_t *srv, int mode );
+/** the :c:enum:`awl_idle_mode` :c:func:`set_idle_mode` set */
 awl_idle_mode_t idle_mode_get( awl_server_t *srv );
 /** a key or the pointer: for the idle notifier's clients, the
  * notifications' timeouts (:c:func:`awl_notifications_activity`) and

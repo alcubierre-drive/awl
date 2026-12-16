@@ -22,6 +22,9 @@ void request_start_drag( struct wl_listener *listener, void *data );
 void start_drag( struct wl_listener *listener, void *data );
 void create_pointer_constraint( struct wl_listener *listener, void *data );
 
+/** mode CurMove or CurResize: floats the client under the cursor and has
+ * the pointer move or resize it until the button is released */
+void start_move_resize( awl_server_t *srv, unsigned int mode );
 /** The pointer moved by dx, dy (unaccelerated: dx_unaccel, dy_unaccel) on
  * device; time 0 only looks again what is under it, after a change of the
  * scene (pointer focus, the cursor image, the hover). */

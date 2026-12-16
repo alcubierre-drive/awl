@@ -9,4 +9,35 @@ function call() {
     $BUS Action ss -- "$1" "$2"
 }
 
-"$1" "${@:2}"
+function usage() {
+    cat <<EOF >&2
+usage: $(basename "$0") list|call|help|usage [funcname] [arg(s)]
+    list                    show a list of actions supported by awl
+    call funcname arg(s)    call \`funcname\` with \`arg(s)\`
+    help|usage              print this help
+EOF
+}
+
+DO_CALL=true
+case "$1" in
+    "list") ;&
+    "call")
+        "$1" "${@:2}"
+        ;;
+    "help") ;&
+    "usage")
+        DO_CALL=false
+        ;&
+    *)
+        if $DO_CALL; then
+            call "$1" "${@:2}"
+        else
+            usage
+            exit 0
+        fi
+        if [ $? -ne 0 ]; then
+            usage
+            exit 1
+        fi
+        ;;
+esac

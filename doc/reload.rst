@@ -185,7 +185,7 @@ Only the library ever sees it.
 
 In bindings, :c:macro:`MODKEY` stands for ``c->mod_key``, whatever it is when the
 binding is pressed, so changing the modifier needs no new bindings. Monitor
-rules and :c:func:`set_layout` take a layout's index, so awl's default bindings and
+rules and the set_layout action take a layout's index, so awl's default bindings and
 rules work with the library's layouts too.
 
 The functions the configuration binds keys to are awl's. A binding names

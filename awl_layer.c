@@ -18,7 +18,7 @@ static void unmap_layer_surface_notify( struct wl_listener *listener, void *data
 /** Map from ZWLR_LAYER_SHELL_* constants to Lyr* enum */
 static const int layer_map[] = { LyrBg, LyrBottom, LyrTop, LyrOverlay };
 
-void arrange_layer( Monitor *m, struct wl_list *list, struct wlr_box *usable_area, int exclusive ) {
+static void arrange_layer( Monitor *m, struct wl_list *list, struct wlr_box *usable_area, int exclusive ) {
     LayerSurface *l;
     struct wlr_box full_area = m->m;
 
@@ -87,7 +87,7 @@ void layer_focus( awl_server_t *srv, LayerSurface *l ) {
     client_notify_enter(srv, l->layer_surface->surface, wlr_seat_get_keyboard(srv->seat));
 }
 
-void commit_layer_surface_notify( struct wl_listener *listener, void *data ) {
+static void commit_layer_surface_notify( struct wl_listener *listener, void *data ) {
     LayerSurface *l = wl_container_of(listener, l, surface_commit);
     awl_server_t *srv = l->srv;
     struct wlr_layer_surface_v1 *layer_surface = l->layer_surface;
@@ -157,7 +157,7 @@ void create_layer_surface( struct wl_listener *listener, void *data ) {
     wlr_surface_send_enter(surface, layer_surface->output);
 }
 
-void destroy_layer_surface_notify( struct wl_listener *listener, void *data ) {
+static void destroy_layer_surface_notify( struct wl_listener *listener, void *data ) {
     LayerSurface *l = wl_container_of(listener, l, destroy);
     (void)data;
 
@@ -170,7 +170,7 @@ void destroy_layer_surface_notify( struct wl_listener *listener, void *data ) {
     free(l);
 }
 
-void unmap_layer_surface_notify( struct wl_listener *listener, void *data ) {
+static void unmap_layer_surface_notify( struct wl_listener *listener, void *data ) {
     LayerSurface *l = wl_container_of(listener, l, unmap);
     awl_server_t *srv = l->srv;
     (void)data;

@@ -4,6 +4,7 @@
 #include "awl_bar.h"
 #include "awl_bus.h"
 #include "awl_client.h"
+#include "awl_cursor.h"
 #include "awl_desktop.h"
 #include "awl_input.h"
 #include "awl_layer.h"
@@ -14,12 +15,14 @@
 #include "awl_plugin_host.h"
 #include "awl_popup.h"
 #include "awl_process.h"
+#include "awl_spawn.h"
 #include "awl_screensaver.h"
 #include "awl_ipc.h"
 #include "awl_wallpaper.h"
 #include "awl_trayapp_env.h"
 #include <limits.h>
 #include <pwd.h>
+#include <signal.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -36,6 +39,216 @@ const awl_actions_t awl_actions = { AWL_ACTIONS };
 const awl_arranges_t awl_arranges = { AWL_ARRANGES };
 #undef AWL_ACTION_REGISTER
 #undef AWL_LAYOUT_REGISTER
+
+/* The actions (AWL_ACTIONS) the bindings and the IPC run: which client or
+ * monitor, and what of arg; what they do is the modules'. */
+
+/* the focused client of the selected monitor, NULL if none */
+static Client *sel_client( awl_server_t *srv ) {
+    return focus_top(srv, srv->out.sel_mon);
+}
+
+void border_clock_mode( awl_server_t *srv, const Arg *arg ) {
+    set_border_clock_mode(srv, arg->i);
+}
+
+void change_border_width( awl_server_t *srv, const Arg *arg ) {
+    Client *c = sel_client(srv);
+    if (c)
+        set_border_width(srv, c, (int)c->bw + arg->i);
+}
+
+void change_master_count( awl_server_t *srv, const Arg *arg ) {
+    Monitor *m = srv->out.sel_mon;
+    if (arg && m)
+        mon_set_master_count(srv, m, mon_tag_layout(m)->master_count + arg->i);
+}
+
+void change_opacity( awl_server_t *srv, const Arg *arg ) {
+    Client *c = sel_client(srv);
+    if (arg && c)
+        set_opacity(srv, c, c->one_minus_alpha - (arg->i > 0 ? 0.1f : -0.1f));
+}
+
+void cycle_layout( awl_server_t *srv, const Arg *arg ) {
+    Monitor *m = srv->out.sel_mon;
+    int i, n = (int)srv->cfg->layouts.n;
+    if (!m || !arg || !arg->i)
+        return;
+    i = layout_index(srv->cfg, selected_layout(m)) + (arg->i > 0 ? 1 : -1);
+    mon_set_layout(srv, m, &srv->cfg->layouts.v[(i % n + n) % n]);
+}
+
+void cycle_view( awl_server_t *srv, const Arg *arg ) {
+    if (srv->out.sel_mon && arg->i)
+        view_step(srv, srv->out.sel_mon, arg->i);
+}
+
+void focus_monitor( awl_server_t *srv, const Arg *arg ) {
+    Monitor *m = next_mon(srv, arg->i);
+    /* next_mon() returns NULL when no monitor is enabled -- keep sel_mon as it
+     * is rather than handing NULL to everything that dereferences it */
+    if (m)
+        focus_client(srv, focus_top(srv, srv->out.sel_mon = m), 1);
+}
+
+void focus_stack( awl_server_t *srv, const Arg *arg ) {
+    Client *c = sel_client(srv);
+    if (c)
+        focus_stack_next(srv, c, arg->i);
+}
+
+void kill_client( awl_server_t *srv, const Arg *arg ) {
+    Client *c = sel_client(srv);
+    if (c)
+        client_kill(srv, c, arg->i < 0 ? -arg->i : arg->i ? SIGKILL : 0);
+}
+
+void lock_screen( awl_server_t *srv, const Arg *arg ) {
+    (void)arg;
+    lock_start(srv);
+}
+
+void maximize( awl_server_t *srv, const Arg *arg ) {
+    Client *c = sel_client(srv);
+    (void)arg;
+    if (c)
+        set_maximized(srv, c, !c->is_maximized);
+}
+
+void minimize( awl_server_t *srv, const Arg *arg ) {
+    Client *c = sel_client(srv);
+    (void)arg;
+    if (c)
+        set_minimized(srv, c, 1);
+}
+
+void move_resize( awl_server_t *srv, const Arg *arg ) {
+    start_move_resize(srv, arg->ui);
+}
+
+void move_stack( awl_server_t *srv, const Arg *arg ) {
+    Client *c = sel_client(srv);
+    if (c)
+        move_stack_next(srv, c, arg->i);
+}
+
+void move_to_monitor( awl_server_t *srv, const Arg *arg ) {
+    Client *c = sel_client(srv);
+    if (c)
+        set_mon(srv, c, next_mon(srv, arg->i), 0);
+}
+
+void output_profile( awl_server_t *srv, const Arg *arg ) {
+    apply_output_profile(srv, arg->v);
+}
+
+void quit( awl_server_t *srv, const Arg *arg ) {
+    (void)arg;
+    wl_display_terminate(srv->dpy);
+}
+
+void set_layout( awl_server_t *srv, const Arg *arg ) {
+    if (!srv->out.sel_mon || !arg || arg->i >= (int)srv->cfg->layouts.n)
+        return;
+    mon_set_layout(srv, srv->out.sel_mon, arg->i >= 0 ? &srv->cfg->layouts.v[arg->i] : NULL);
+}
+
+void set_master_factor( awl_server_t *srv, const Arg *arg ) {
+    Monitor *m = srv->out.sel_mon;
+    if (!arg || (arg->ui & 0x7fffffffu) > 0x7f800000u /* ignore NaN, never store */ || !m)
+        return;
+    mon_set_master_factor(srv, m, arg->f < 1.0f ? arg->f + mon_tag_layout(m)->master_factor : arg->f - 1.0f);
+}
+
+void spawn( awl_server_t *srv, const Arg *arg ) {
+    spawn_pid(srv->proc, arg);
+}
+
+void switch_vt( awl_server_t *srv, const Arg *arg ) {
+    wlr_session_change_vt(srv->session, arg->ui);
+}
+
+void tag( awl_server_t *srv, const Arg *arg ) {
+    Client *c = sel_client(srv);
+    if (c)
+        set_tags(srv, c, arg->ui);
+}
+
+void toggle_bar( awl_server_t *srv, const Arg *arg ) {
+    (void)arg;
+    toggle_bar_mon(srv, srv->out.sel_mon);
+}
+
+void toggle_border( awl_server_t *srv, const Arg *arg ) {
+    Client *c = sel_client(srv);
+    (void)arg;
+    if (c)
+        set_border_width(srv, c, c->bw ? 0 : (int)srv->cfg->border_px);
+}
+
+void toggle_floating( awl_server_t *srv, const Arg *arg ) {
+    Client *c = sel_client(srv);
+    (void)arg;
+    if (c && !c->is_fullscreen)
+        set_floating(srv, c, !c->is_floating);
+}
+
+void toggle_fullscreen( awl_server_t *srv, const Arg *arg ) {
+    Client *c = sel_client(srv);
+    (void)arg;
+    if (c)
+        set_fullscreen(srv, c, !c->is_fullscreen);
+}
+
+void toggle_idle_inhibit( awl_server_t *srv, const Arg *arg ) {
+    set_idle_mode(srv, arg->i);
+}
+
+void toggle_on_top( awl_server_t *srv, const Arg *arg ) {
+    Client *c = sel_client(srv);
+    (void)arg;
+    if (c && !c->is_fullscreen)
+        set_on_top(srv, c, !c->is_on_top);
+}
+
+void toggle_per_tag( awl_server_t *srv, const Arg *arg ) {
+    (void)arg;
+    if (srv->out.sel_mon)
+        mon_set_per_tag(srv, srv->out.sel_mon, !srv->out.sel_mon->per_tag);
+}
+
+void toggle_tag( awl_server_t *srv, const Arg *arg ) {
+    Client *c = sel_client(srv);
+    if (c)
+        set_tags(srv, c, c->tags ^ arg->ui);
+}
+
+void toggle_view( awl_server_t *srv, const Arg *arg ) {
+    Monitor *m = srv->out.sel_mon;
+    if (m)
+        mon_set_tagset(srv, m, m->tagset[m->sel_tags] ^ arg->ui);
+}
+
+void unminimize( awl_server_t *srv, const Arg *arg ) {
+    Client *c = hidden_top(srv, srv->out.sel_mon);
+    (void)arg;
+    if (c)
+        set_minimized(srv, c, 0);
+}
+
+void view( awl_server_t *srv, const Arg *arg ) {
+    if (srv->out.sel_mon)
+        view_tags(srv, srv->out.sel_mon, arg->ui);
+}
+
+void wallpaper( awl_server_t *srv, const Arg *arg ) {
+    wallpaper_show(srv, arg->i);
+}
+
+void wallpaper_mode( awl_server_t *srv, const Arg *arg ) {
+    wallpaper_mode_step(srv, arg->i);
+}
 
 /** The config's state (:c:member:`awl_server_t.conf`), from :c:func:`config_init` to
  * config_fini() */
@@ -245,7 +458,7 @@ static void environment_apply( awl_server_t *srv ) {
  * date with cfg, after it changed. What's only read when it's needed (key
  * and button bindings, rules, focus behaviour, which new layer surfaces get
  * blurred) needs nothing here. */
-void config_apply( awl_server_t *srv ) {
+static void config_apply( awl_server_t *srv ) {
     Monitor *m;
 
     environment_apply(srv);

@@ -25,7 +25,7 @@ struct awl_wallpaper {
     /** :c:member:`cfg->wallpaper.interval <awl_wallpaper_config_t.interval>` */
     struct wl_event_source *timer;
     /** what the timer switches to: :c:member:`cfg->wallpaper.mode <awl_wallpaper_config_t.mode>` or cfg_dict's "wallpaper_mode",
-     * until :c:func:`wallpaper_mode` */
+     * until :c:func:`wallpaper_mode_step` */
     WallpaperMode mode;
 };
 
@@ -66,18 +66,14 @@ static void wallpaper_mode_sync( awl_server_t *srv ) {
 
 /** the library's thread does it (plugins/wallpaper.c), off the main thread;
  * proc's library */
-void wallpaper_next( awl_process_t *proc, WallpaperMode mode, int by_timer ) {
+static void wallpaper_next( awl_process_t *proc, WallpaperMode mode, int by_timer ) {
     const awl_plugin_api_t *api = awl_plugins_api(proc);
     if (api)
         api->wallpaper(mode, by_timer);
 }
 
-/** the wallpaper action: switches to the wallpaper :c:member:`arg->i <Arg.i>` says (a
- * :c:enum:`WallpaperMode`; the timer's next or back: as the timer's mode
- * goes) */
-void wallpaper( awl_server_t *srv, const Arg *arg ) {
-    if (arg->i < 0 || arg->i > WallpaperTimerBack || arg->i == WallpaperModeCount) return;
-    WallpaperMode mode = arg->i;
+void wallpaper_show( awl_server_t *srv, int mode ) {
+    if (mode < 0 || mode > WallpaperTimerBack || mode == WallpaperModeCount) return;
     wallpaper_mode_sync(srv);
     if (mode == WallpaperTimerNext)
         mode = srv->wallpaper->mode;
@@ -94,9 +90,7 @@ void wallpaper_take( awl_server_t *srv ) {
         background_set(srv->background, img, srv->cfg->wallpaper.fade_ms);
 }
 
-/** cycles the timer's mode by :c:member:`arg->i <Arg.i>` (+1: random, next, previous, random...);
- * the library tells the user */
-void wallpaper_mode( awl_server_t *srv, const Arg *arg ) {
+void wallpaper_mode_step( awl_server_t *srv, int dir ) {
     static const WallpaperMode order[] = { WallpaperRand, WallpaperNext, WallpaperPrev };
     const awl_plugin_api_t *api = awl_plugins_api(srv->proc);
     const int n = LENGTH(order);
@@ -104,7 +98,7 @@ void wallpaper_mode( awl_server_t *srv, const Arg *arg ) {
 
     wallpaper_mode_sync(srv);
     for (i = 0; i < n && order[i] != srv->wallpaper->mode; i++);
-    wallpaper_mode_set(srv, order[((i + arg->i) % n + n) % n]);
+    wallpaper_mode_set(srv, order[((i + dir) % n + n) % n]);
     if (api)
         api->wallpaper_mode(srv->wallpaper->mode);
 }

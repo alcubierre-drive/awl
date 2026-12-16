@@ -8,7 +8,7 @@
 #include "awl_output.h"
 
 static size_t per_tag_slot( const Monitor *m );
-static struct PertagLayout *mon_tag_layout( Monitor *m );
+static void tags_changed( awl_server_t *srv, Monitor *m );
 static const Layout *layout_moved( const awl_config_t *cfg, const Layout *l, const Layout *old, size_t n_old );
 
 void arrange( awl_server_t *srv, Monitor *m ) {
@@ -166,14 +166,9 @@ void bottom_stack( awl_server_t *srv, Monitor *m ) {
     }
 }
 
-/** sel_mon's number of masters plus arg->i, from 0 to
- * :c:macro:`AWL_MAX_MASTER_COUNT` */
-void change_master_count( awl_server_t *srv, const Arg *arg ) {
-    if (!arg || !srv->out.sel_mon)
-        return;
-    mon_tag_layout(srv->out.sel_mon)->master_count = MIN(MAX(
-                mon_tag_layout(srv->out.sel_mon)->master_count+arg->i, 0), AWL_MAX_MASTER_COUNT);
-    arrange(srv, srv->out.sel_mon);
+void mon_set_master_count( awl_server_t *srv, Monitor *m, int n ) {
+    mon_tag_layout(m)->master_count = MIN(MAX(n, 0), AWL_MAX_MASTER_COUNT);
+    arrange(srv, m);
 }
 
 void monocle( awl_server_t *srv, Monitor *m ) {
@@ -205,9 +200,7 @@ static size_t per_tag_slot( const Monitor *m ) {
     return ts && !(ts & (ts - 1)) ? (size_t)__builtin_ctz(ts) + 1 : 0;
 }
 
-/** m's current layout and its settings: with per-tag layouts those of the
- * view's tag_layouts[] slot, else tag_layouts[0] */
-static struct PertagLayout *mon_tag_layout( Monitor *m ) {
+struct PertagLayout *mon_tag_layout( Monitor *m ) {
     return &m->tag_layouts[m->per_tag ? per_tag_slot(m) : 0];
 }
 
@@ -216,46 +209,25 @@ const Layout *selected_layout( Monitor *m ) {
     return l->lt[l->sel_layout_index];
 }
 
-/** per-tag layouts on sel_mon on or off (:c:member:`MonitorRule.per_tag` sets where it
- * starts). Either way the current view keeps its layout, master_factor and master_count;
- * turned on, the other views get back the ones they had when it was last on
- * (except views of several tags: their tag_layouts[0] is also the per_tag-off one),
- * off, all views share the current ones. */
-void toggle_per_tag( awl_server_t *srv, const Arg *arg ) {
-    (void)arg;
-    if (!srv->out.sel_mon) return;
-    size_t slot = per_tag_slot(srv->out.sel_mon);
-    srv->out.sel_mon->per_tag = !srv->out.sel_mon->per_tag;
-    if (srv->out.sel_mon->per_tag)
-        srv->out.sel_mon->tag_layouts[slot] = srv->out.sel_mon->tag_layouts[0];
+void mon_set_per_tag( awl_server_t *srv, Monitor *m, int per_tag ) {
+    size_t slot = per_tag_slot(m);
+    if (m->per_tag == !!per_tag)
+        return;
+    m->per_tag = !!per_tag;
+    if (m->per_tag)
+        m->tag_layouts[slot] = m->tag_layouts[0];
     else
-        srv->out.sel_mon->tag_layouts[0] = srv->out.sel_mon->tag_layouts[slot];
+        m->tag_layouts[0] = m->tag_layouts[slot];
     bars_dirty(srv);
 }
 
-/** the next (:c:member:`arg->i <Arg.i>` > 0) or previous (< 0) of :c:member:`cfg->layouts <awl_config_t.layouts>` on sel_mon */
-void cycle_layout( awl_server_t *srv, const Arg* arg ) {
-    int i, n = (int)srv->cfg->layouts.n;
-    if (!srv->out.sel_mon || !arg || !arg->i)
-        return;
-    i = layout_index(srv->cfg, selected_layout(srv->out.sel_mon)) + (arg->i > 0 ? 1 : -1);
-    set_layout(srv, &(Arg){.i = (i % n + n) % n});
-}
-
-/** like dwm: cfg->layouts.v[:c:member:`arg->i <Arg.i>`] for sel_mon; with a negative :c:member:`arg->i <Arg.i>` (or
- * the one it has), back to its previous layout */
-void set_layout( awl_server_t *srv, const Arg *arg ) {
-    const Layout *l = NULL;
-    if (!srv->out.sel_mon || !arg || arg->i >= (int)srv->cfg->layouts.n)
-        return;
-    if (arg->i >= 0)
-        l = &srv->cfg->layouts.v[arg->i];
-    struct PertagLayout *ml = mon_tag_layout(srv->out.sel_mon);
+void mon_set_layout( awl_server_t *srv, Monitor *m, const Layout *l ) {
+    struct PertagLayout *ml = mon_tag_layout(m);
     if (!l || l != ml->lt[ml->sel_layout_index])
         ml->sel_layout_index ^= 1;
     if (l)
         ml->lt[ml->sel_layout_index] = l;
-    arrange(srv, srv->out.sel_mon);
+    arrange(srv, m);
     bars_dirty(srv);
 }
 
@@ -288,34 +260,18 @@ void layouts_moved( awl_server_t *srv, const Layout *old, size_t n_old ) {
     }
 }
 
-/** arg > 1.0 will set master_factor absolutely. Not handled in awl_host's IPC,
- * but from the plugins because arg is reinterpreted as float */
-void set_master_factor( awl_server_t *srv, const Arg *arg ) {
-    if (!arg || (arg->ui & 0x7fffffffu) > 0x7f800000u /* ignore NaN, never store */
-            || !srv->out.sel_mon || !selected_layout(srv->out.sel_mon)->arrange)
+void mon_set_master_factor( awl_server_t *srv, Monitor *m, float f ) {
+    if (!selected_layout(m)->arrange || !(f >= 0.1 && f <= 0.9))
         return;
-    float f = arg->f < 1.0f ? arg->f + mon_tag_layout(srv->out.sel_mon)->master_factor : arg->f - 1.0f;
-    if (f < 0.1 || f > 0.9)
-        return;
-    mon_tag_layout(srv->out.sel_mon)->master_factor = f;
-    arrange(srv, srv->out.sel_mon);
+    mon_tag_layout(m)->master_factor = f;
+    arrange(srv, m);
 }
 
-void tag( awl_server_t *srv, const Arg *arg ) {
-    Client *sel = focus_top(srv, srv->out.sel_mon);
-    if (!sel || (arg->ui & TAG_MASK(srv->cfg)) == 0)
+void set_tags( awl_server_t *srv, Client *c, uint32_t tags ) {
+    if (!(tags &= TAG_MASK(srv->cfg)))
         return;
-
-    sel->tags = arg->ui & TAG_MASK(srv->cfg);
-    focus_client(srv, focus_top(srv, srv->out.sel_mon), 1);
-    arrange(srv, srv->out.sel_mon);
-    bars_dirty(srv);
-}
-
-void move_to_monitor( awl_server_t *srv, const Arg *arg ) {
-    Client *sel = focus_top(srv, srv->out.sel_mon);
-    if (sel)
-        set_mon(srv, sel, next_mon(srv, arg->i), 0);
+    c->tags = tags;
+    tags_changed(srv, c->mon);
 }
 
 void tile( awl_server_t *srv, Monitor *m ) {
@@ -349,56 +305,42 @@ void tile( awl_server_t *srv, Monitor *m ) {
     }
 }
 
-void toggle_tag( awl_server_t *srv, const Arg *arg ) {
-    Client *sel = focus_top(srv, srv->out.sel_mon);
-    if (!sel) return;
-    uint32_t new_tags = sel->tags ^ (arg->ui & TAG_MASK(srv->cfg));
-    if (!new_tags) return;
-
-    sel->tags = new_tags;
-    focus_client(srv, focus_top(srv, srv->out.sel_mon), 1);
-    arrange(srv, srv->out.sel_mon);
-    bars_dirty(srv);
-}
-
-void toggle_view( awl_server_t *srv, const Arg *arg ) {
-    uint32_t new_tagset = srv->out.sel_mon ?
-        srv->out.sel_mon->tagset[srv->out.sel_mon->sel_tags] ^ (arg->ui & TAG_MASK(srv->cfg)) : 0;
-    if (!new_tagset) return;
-
-    srv->out.sel_mon->tagset[srv->out.sel_mon->sel_tags] = new_tagset;
-    focus_client(srv, focus_top(srv, srv->out.sel_mon), 1);
-    arrange(srv, srv->out.sel_mon);
-    bars_dirty(srv);
-}
-
-void view( awl_server_t *srv, const Arg *arg ) {
-    if (!srv->out.sel_mon || (arg->ui & TAG_MASK(srv->cfg)) == srv->out.sel_mon->tagset[srv->out.sel_mon->sel_tags])
+void mon_set_tagset( awl_server_t *srv, Monitor *m, uint32_t tags ) {
+    if (!(tags &= TAG_MASK(srv->cfg)))
         return;
-    srv->out.sel_mon->sel_tags ^= 1; /* toggle sel tagset */
-    if (arg->ui & TAG_MASK(srv->cfg))
-        srv->out.sel_mon->tagset[srv->out.sel_mon->sel_tags] = arg->ui & TAG_MASK(srv->cfg);
-    focus_client(srv, focus_top(srv, srv->out.sel_mon), 1);
-    arrange(srv, srv->out.sel_mon);
-    bars_dirty(srv);
+    m->tagset[m->sel_tags] = tags;
+    tags_changed(srv, m);
 }
 
-void cycle_view( awl_server_t *srv, const Arg* arg ) {
-    if (!srv->out.sel_mon || arg->i == 0) return;
+void view_tags( awl_server_t *srv, Monitor *m, uint32_t tags ) {
+    tags &= TAG_MASK(srv->cfg);
+    if (tags == m->tagset[m->sel_tags])
+        return;
+    m->sel_tags ^= 1; /* toggle sel tagset */
+    if (tags)
+        m->tagset[m->sel_tags] = tags;
+    tags_changed(srv, m);
+}
+
+void view_step( awl_server_t *srv, Monitor *m, int dir ) {
     int tmax = -1;
     int tmin = 32;
     int nt = TAG_COUNT(srv->cfg);
     for (int t=0; t<nt; ++t)
-        if (srv->out.sel_mon->tagset[srv->out.sel_mon->sel_tags] & (1 << t)) {
+        if (m->tagset[m->sel_tags] & (1 << t)) {
             tmax = MAX(tmax, t);
             tmin = MIN(tmin, t);
         }
 
-    srv->out.sel_mon->sel_tags ^= 1; /* toggle sel tagset */
-    int next = arg->i > 0 ? (tmax + 1)%nt : (tmin - 1 + nt)%nt;
-    srv->out.sel_mon->tagset[srv->out.sel_mon->sel_tags] = (1 << next) & TAG_MASK(srv->cfg);
+    m->sel_tags ^= 1; /* toggle sel tagset */
+    int next = dir > 0 ? (tmax + 1)%nt : (tmin - 1 + nt)%nt;
+    m->tagset[m->sel_tags] = (1 << next) & TAG_MASK(srv->cfg);
+    tags_changed(srv, m);
+}
 
-    focus_client(srv, focus_top(srv, srv->out.sel_mon), 1);
-    arrange(srv, srv->out.sel_mon);
+/* after m's view or its windows' tags changed */
+static void tags_changed( awl_server_t *srv, Monitor *m ) {
+    focus_client(srv, focus_top(srv, m), 1);
+    arrange(srv, m);
     bars_dirty(srv);
 }

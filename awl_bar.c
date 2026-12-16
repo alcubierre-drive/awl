@@ -198,17 +198,17 @@ static void widget_wrap_scroll_callback( widget_t* w, uint32_t xrel, double delt
     }
 }
 
-bool bar_accepts_input( struct wlr_scene_buffer *buffer, double *sx, double *sy ) {
+static bool bar_accepts_input( struct wlr_scene_buffer *buffer, double *sx, double *sy ) {
     (void)buffer; (void)sx; (void)sy;
     return true;
 }
 
-void buffer_destroy( struct wlr_buffer *wlr_buffer ) {
+static void buffer_destroy( struct wlr_buffer *wlr_buffer ) {
     Buffer *buf = wl_container_of(wlr_buffer, buf, base);
     free(buf);
 }
 
-bool buffer_begin_data_ptr_access( struct wlr_buffer *wlr_buffer, uint32_t flags, void **data, uint32_t *format,
+static bool buffer_begin_data_ptr_access( struct wlr_buffer *wlr_buffer, uint32_t flags, void **data, uint32_t *format,
                                    size_t *stride ) {
     Buffer *buf = wl_container_of(wlr_buffer, buf, base);
 
@@ -221,7 +221,7 @@ bool buffer_begin_data_ptr_access( struct wlr_buffer *wlr_buffer, uint32_t flags
     return true;
 }
 
-void buffer_end_data_ptr_access( struct wlr_buffer *buffer ) {
+static void buffer_end_data_ptr_access( struct wlr_buffer *buffer ) {
     (void)buffer;
 }
 
@@ -386,11 +386,11 @@ Buffer *buffer_create( int width, int height ) {
     return buf;
 }
 
-Buffer *new_bar_buffer( Monitor *m ) {
+static Buffer *new_bar_buffer( Monitor *m ) {
     return buffer_create(m->bar_area.width, m->bar_area.height);
 }
 
-Buffer *bar_buffer( Monitor *m ) {
+static Buffer *bar_buffer( Monitor *m ) {
     /* The scene locks a buffer from set_buffer until it has copied it into a
      * texture on the next rendered frame, then unlocks it again. Any unlocked
      * slot is therefore free to draw into, except the one shown: draw_bar()
@@ -411,7 +411,7 @@ Buffer *bar_buffer( Monitor *m ) {
     return NULL;
 }
 
-int bar_damage( const Buffer *buf, const Buffer *prev, pixman_region32_t *damage ) {
+static int bar_damage( const Buffer *buf, const Buffer *prev, pixman_region32_t *damage ) {
     /* Collects the columns of buf that differ from prev, in BARTILE-pixel
      * steps and over the full bar height, into damage; returns whether
      * anything differs. Without a comparable prev, everything does. */
@@ -474,7 +474,6 @@ void bars_dirty( awl_server_t *srv ) {
         srv->bars->redraw_idle = wl_event_loop_add_idle(srv->event_loop, redraw_idle, srv);
 }
 
-void toggle_bar( awl_server_t *srv, const Arg *arg ) { (void)arg; toggle_bar_mon(srv, srv->out.sel_mon); }
 void toggle_bar_mon( awl_server_t *srv, Monitor* m ) {
     if (!m) return;
     m->show_bar = !m->show_bar;

@@ -36,7 +36,7 @@ hawkmoth_clang = [
     '-I' + hawkmoth_root,
     # the generated headers (protocols, version.h): meson setup build
     '-I' + os.path.join(hawkmoth_root, 'build'),
-    '-DWLR_USE_UNSTABLE', '-D_POSIX_C_SOURCE=200809L', '-DXWAYLAND',
+    '-DWLR_USE_UNSTABLE', '-D_POSIX_C_SOURCE=200809L', '-DXWAYLAND', '-DAWL_AWLOCK',
     # vendor/plutosvg/svg.h's plutovg.h, as meson.build's plutovg_inc
     '-I' + os.path.join(hawkmoth_root, 'vendor/plutosvg/plutovg-1.3.3/include'),
     # CUSTOM: where this machine's scenefx is installed (meson.options' awl_libs)

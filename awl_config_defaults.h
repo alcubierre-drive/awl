@@ -9,6 +9,7 @@
  * defaults are in plugins_config_defaults.h.
  */
 #include "awl_config.h"
+#include "awl_layout.h"
 #include "awl_lockscreen.h"
 
 /* commands */

@@ -72,7 +72,7 @@ void axis_notify( struct wl_listener *listener, void *data ) {
             event->delta_discrete, event->source, event->relative_direction);
 }
 
-int desktop_at( awl_server_t *srv, double x, double y ) {
+static int desktop_at( awl_server_t *srv, double x, double y ) {
     /* only the wallpaper, background layer surfaces (LyrBg) and the desktop
      * panels, which aren't in layers[], are below; LyrBlock only matters
      * while locked */
@@ -215,7 +215,7 @@ void create_pointer_constraint( struct wl_listener *listener, void *data ) {
             &pointer_constraint->destroy, destroy_pointer_constraint);
 }
 
-void cursor_constrain( awl_server_t *srv, struct wlr_pointer_constraint_v1 *constraint ) {
+static void cursor_constrain( awl_server_t *srv, struct wlr_pointer_constraint_v1 *constraint ) {
     if (srv->cursor.active_constraint == constraint)
         return;
 
@@ -237,7 +237,7 @@ void cursor_frame( struct wl_listener *listener, void *data ) {
     wlr_seat_pointer_notify_frame(srv->seat);
 }
 
-void cursor_warp_to_hint( awl_server_t *srv ) {
+static void cursor_warp_to_hint( awl_server_t *srv ) {
     Client *c = NULL;
     double sx = srv->cursor.active_constraint->current.cursor_hint.x;
     double sy = srv->cursor.active_constraint->current.cursor_hint.y;
@@ -249,7 +249,7 @@ void cursor_warp_to_hint( awl_server_t *srv ) {
     }
 }
 
-void destroy_drag_icon( struct wl_listener *listener, void *data ) {
+static void destroy_drag_icon( struct wl_listener *listener, void *data ) {
     DragIcon *icon = wl_container_of(listener, icon, destroy);
     awl_server_t *srv = icon->srv;
     (void)data;
@@ -260,7 +260,7 @@ void destroy_drag_icon( struct wl_listener *listener, void *data ) {
     free(icon);
 }
 
-void destroy_pointer_constraint( struct wl_listener *listener, void *data ) {
+static void destroy_pointer_constraint( struct wl_listener *listener, void *data ) {
     PointerConstraint *pointer_constraint = wl_container_of(listener, pointer_constraint, destroy);
     awl_server_t *srv = pointer_constraint->srv;
     (void)data;
@@ -397,8 +397,8 @@ void motion_relative( struct wl_listener *listener, void *data ) {
             event->unaccel_dx, event->unaccel_dy);
 }
 
-void move_resize( awl_server_t *srv, const Arg *arg ) {
-    if (arg->ui != CurMove && arg->ui != CurResize) return;
+void start_move_resize( awl_server_t *srv, unsigned int mode ) {
+    if (mode != CurMove && mode != CurResize) return;
     if (srv->cursor.mode != CurNormal && srv->cursor.mode != CurPressed)
         return;
     xy_to_node(srv, srv->cursor.wlr->x, srv->cursor.wlr->y, NULL, &srv->cursor.grab_client, NULL, NULL, NULL);
@@ -407,7 +407,7 @@ void move_resize( awl_server_t *srv, const Arg *arg ) {
 
     /* Float the window and tell motion_notify to grab it */
     set_floating(srv, srv->cursor.grab_client, 1);
-    switch (srv->cursor.mode = arg->ui) {
+    switch (srv->cursor.mode = mode) {
     case CurMove:
         srv->cursor.grab_cx = (int)round(srv->cursor.wlr->x) - srv->cursor.grab_client->geom.x;
         srv->cursor.grab_cy = (int)round(srv->cursor.wlr->y) - srv->cursor.grab_client->geom.y;
@@ -424,7 +424,7 @@ void move_resize( awl_server_t *srv, const Arg *arg ) {
     }
 }
 
-void pointer_focus( awl_server_t *srv, Client *c, struct wlr_surface *surface, double sx, double sy, uint32_t time ) {
+static void pointer_focus( awl_server_t *srv, Client *c, struct wlr_surface *surface, double sx, double sy, uint32_t time ) {
     if (surface != srv->seat->pointer_state.focused_surface &&
             srv->cfg->sloppy_focus && time && c && !client_is_unmanaged(c))
         focus_client(srv, c, 0);

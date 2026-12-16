@@ -19,3 +19,10 @@ void wallpaper_mode_init( awl_server_t *srv );
 void wallpaper_configure( awl_server_t *srv );
 /** shows a wallpaper the library has decoded since, if any */
 void wallpaper_take( awl_server_t *srv );
+/** switches to the wallpaper mode, a :c:enum:`WallpaperMode`, says (the
+ * timer's next or back: as the timer's mode goes); other values are
+ * ignored */
+void wallpaper_show( awl_server_t *srv, int mode );
+/** cycles the timer's mode by dir (+1: random, next, previous, random...);
+ * the library tells the user */
+void wallpaper_mode_step( awl_server_t *srv, int dir );

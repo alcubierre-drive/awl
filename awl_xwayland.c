@@ -17,7 +17,7 @@ static void set_hints( struct wl_listener *listener, void *data );
 static void xwayland_ready( struct wl_listener *listener, void *data );
 
 
-void activate_x11( struct wl_listener *listener, void *data ) {
+static void activate_x11( struct wl_listener *listener, void *data ) {
     Client *c = wl_container_of(listener, c, activate);
     (void)data;
 
@@ -26,7 +26,7 @@ void activate_x11( struct wl_listener *listener, void *data ) {
         wlr_xwayland_surface_activate(c->surface.xwayland, 1);
 }
 
-void associate_x11( struct wl_listener *listener, void *data ) {
+static void associate_x11( struct wl_listener *listener, void *data ) {
     Client *c = wl_container_of(listener, c, associate);
     (void)data;
 
@@ -34,7 +34,7 @@ void associate_x11( struct wl_listener *listener, void *data ) {
     LISTEN(&client_surface(c)->events.unmap, &c->unmap, unmap_notify);
 }
 
-void configure_x11( struct wl_listener *listener, void *data ) {
+static void configure_x11( struct wl_listener *listener, void *data ) {
     Client *c = wl_container_of(listener, c, configure);
     awl_server_t *srv = c->srv;
     struct wlr_xwayland_surface_configure_event *event = data;
@@ -58,7 +58,7 @@ void configure_x11( struct wl_listener *listener, void *data ) {
     }
 }
 
-void create_notify_x11( struct wl_listener *listener, void *data ) {
+static void create_notify_x11( struct wl_listener *listener, void *data ) {
     awl_server_t *srv = wl_container_of(listener, srv, listen.new_xwayland_surface);
     struct wlr_xwayland_surface *xsurface = data;
 
@@ -81,14 +81,14 @@ void create_notify_x11( struct wl_listener *listener, void *data ) {
     LISTEN(&xsurface->events.set_title, &c->set_title, update_title);
 }
 
-void dissociate_x11( struct wl_listener *listener, void *data ) {
+static void dissociate_x11( struct wl_listener *listener, void *data ) {
     Client *c = wl_container_of(listener, c, dissociate);
     (void)data;
     wl_list_remove(&c->map.link);
     wl_list_remove(&c->unmap.link);
 }
 
-void set_hints( struct wl_listener *listener, void *data ) {
+static void set_hints( struct wl_listener *listener, void *data ) {
     Client *c = wl_container_of(listener, c, set_hints);
     awl_server_t *srv = c->srv;
     struct wlr_surface *surface = client_surface(c);
@@ -103,7 +103,7 @@ void set_hints( struct wl_listener *listener, void *data ) {
         client_set_border_color(c, (float[])RGBA(srv->clients.borders[BorderUrg]));
 }
 
-void xwayland_ready( struct wl_listener *listener, void *data ) {
+static void xwayland_ready( struct wl_listener *listener, void *data ) {
     awl_server_t *srv = wl_container_of(listener, srv, listen.xwayland_ready);
     struct wlr_xcursor *xcursor;
     (void)data;

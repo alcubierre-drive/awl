@@ -29,6 +29,9 @@ Monitor *xy_to_mon( awl_server_t *srv, double x, double y );
 Monitor *next_mon( awl_server_t *srv, int add );
 /** selects m; the bars mark which one is */
 void set_sel_mon( awl_server_t *srv, Monitor *m );
+/** applies the :c:type:`OutputProfile` named name, unless an output it turns
+ * on is missing or it would turn every output off (the user is told) */
+void apply_output_profile( awl_server_t *srv, const char *name );
 /** the monitor whose output is named name, NULL if none */
 Monitor *monitor_named( awl_server_t *srv, const char *name );
 /** sel_mon, for the host table */

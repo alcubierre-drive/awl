@@ -80,12 +80,9 @@ pid_t spawn_pid( awl_process_t *proc, const Arg *arg ) {
     return pid < 0 ? -1 : pid;
 }
 
-/** not added to awl_host's IPC, because arg is read as argv */
-void spawn( awl_server_t *srv, const Arg *arg ) { spawn_pid(srv->proc, arg); }
-
 /** spawns argv and remembers it, so it is stopped when awl exits; refuses to
  * start it at all if there is no room left to remember it */
-void autostart( awl_process_t *proc, const char *const *argv ) {
+static void autostart( awl_process_t *proc, const char *const *argv ) {
     pid_t pid;
     if (proc->spawn.n_autostarted >= (int)LENGTH(proc->spawn.autostarted)) {
         awl_wrn_printf("autostart: more than %d programs, not starting %s\n",
@@ -141,7 +138,7 @@ void stop_children( awl_process_t *proc ) {
 
 /** For a (v)forked child before exec, which would keep setup()'s signal mask
  * and ignored SIGPIPE. Both are the child's own even after ``vfork()``. */
-void unblock_signals( void ) {
+static void unblock_signals( void ) {
     sigset_t none;
     sigemptyset(&none);
     sigprocmask(SIG_SETMASK, &none, NULL);

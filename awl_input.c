@@ -150,9 +150,9 @@ void check_idle_inhibitor( awl_server_t *srv, struct wlr_surface *exclude ) {
     idle_arm(srv);
 }
 
-void toggle_idle_inhibit( awl_server_t *srv, const Arg *arg ) {
+void set_idle_mode( awl_server_t *srv, int mode ) {
     static const char *const names[AWL_IDLE_MODES] = { "by the inhibitors", "always", "never" };
-    const int mode = arg->i == -1 ? ((int)srv->input->idle_mode + 1) % AWL_IDLE_MODES : arg->i;
+    if (mode == -1) mode = ((int)srv->input->idle_mode + 1) % AWL_IDLE_MODES;
     if (mode < 0 || mode >= AWL_IDLE_MODES) return;
     srv->input->idle_mode = (awl_idle_mode_t)mode;
     awl_log_printf("idle: %s\n", names[mode]);
@@ -182,7 +182,7 @@ void create_idle_inhibitor( struct wl_listener *listener, void *data ) {
     check_idle_inhibitor(srv, NULL);
 }
 
-void create_keyboard( awl_server_t *srv, struct wlr_keyboard *keyboard ) {
+static void create_keyboard( awl_server_t *srv, struct wlr_keyboard *keyboard ) {
     /* Set the keymap to match the group keymap */
     wlr_keyboard_set_keymap(keyboard, srv->input->kb_group->wlr_group->keyboard.keymap);
 
@@ -190,7 +190,7 @@ void create_keyboard( awl_server_t *srv, struct wlr_keyboard *keyboard ) {
     wlr_keyboard_group_add_keyboard(srv->input->kb_group->wlr_group, keyboard);
 }
 
-struct xkb_keymap *compile_keymap( const awl_config_t *cfg ) {
+static struct xkb_keymap *compile_keymap( const awl_config_t *cfg ) {
     struct xkb_context *context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
     struct xkb_keymap *keymap = context ? xkb_keymap_new_from_names(context,
             &cfg->keyboard.xkb, XKB_KEYMAP_COMPILE_NO_FLAGS) : NULL;
@@ -198,7 +198,7 @@ struct xkb_keymap *compile_keymap( const awl_config_t *cfg ) {
     return keymap;
 }
 
-KeyboardGroup *create_keyboard_group( awl_server_t *srv ) {
+static KeyboardGroup *create_keyboard_group( awl_server_t *srv ) {
     KeyboardGroup *group = calloc_or_die(1, sizeof(*group));
     struct xkb_keymap *keymap;
 
@@ -235,7 +235,7 @@ KeyboardGroup *create_keyboard_group( awl_server_t *srv ) {
     return group;
 }
 
-void configure_pointer( const awl_config_t *cfg, struct wlr_pointer *pointer ) {
+static void configure_pointer( const awl_config_t *cfg, struct wlr_pointer *pointer ) {
     struct libinput_device *device;
     if (wlr_input_device_is_libinput(&pointer->base)
             && (device = wlr_libinput_get_device_handle(&pointer->base))) {
@@ -275,12 +275,12 @@ void configure_pointer( const awl_config_t *cfg, struct wlr_pointer *pointer ) {
     }
 }
 
-void create_pointer( awl_server_t *srv, struct wlr_pointer *pointer ) {
+static void create_pointer( awl_server_t *srv, struct wlr_pointer *pointer ) {
     configure_pointer(srv->cfg, pointer);
     wlr_cursor_attach_input_device(srv->cursor.wlr, &pointer->base);
 }
 
-void destroy_idle_inhibitor( struct wl_listener *listener, void *data ) {
+static void destroy_idle_inhibitor( struct wl_listener *listener, void *data ) {
     IdleInhibitor *inhibitor = wl_container_of(listener, inhibitor, destroy);
     /* `data` is the wlr_surface of the idle inhibitor being destroyed,
      * at this point the idle inhibitor is still in the list of the manager */
@@ -289,7 +289,7 @@ void destroy_idle_inhibitor( struct wl_listener *listener, void *data ) {
     free(inhibitor);
 }
 
-void destroy_keyboard_group( struct wl_listener *listener, void *data ) {
+static void destroy_keyboard_group( struct wl_listener *listener, void *data ) {
     KeyboardGroup *group = wl_container_of(listener, group, destroy);
     awl_server_t *srv = group->srv;
     /* a virtual keyboard's (virtual_keyboard()) */
@@ -333,7 +333,7 @@ void input_device( struct wl_listener *listener, void *data ) {
  * cursor, even without a pointer device (awl's own popups and clients that
  * place things by it, such as awlock, rely on it), and a keyboard while there
  * is a physical or a virtual one. */
-void seat_caps( awl_server_t *srv ) {
+static void seat_caps( awl_server_t *srv ) {
     uint32_t caps = WL_SEAT_CAPABILITY_POINTER;
     if (!wl_list_empty(&srv->input->kb_group->wlr_group->devices) || srv->input->virtual_keyboards)
         caps |= WL_SEAT_CAPABILITY_KEYBOARD;
@@ -344,7 +344,7 @@ uint32_t bind_mods( const awl_config_t *cfg, uint32_t mod ) {
     return mod & MODKEY ? (mod & ~MODKEY) | cfg->mod_key : mod;
 }
 
-int keybinding( awl_server_t *srv, uint32_t mods, xkb_keysym_t sym ) {
+static int keybinding( awl_server_t *srv, uint32_t mods, xkb_keysym_t sym ) {
     /*
      * Here we handle compositor keybindings. This is when the compositor is
      * processing keys, rather than passing them on to the client for its own
@@ -363,7 +363,7 @@ int keybinding( awl_server_t *srv, uint32_t mods, xkb_keysym_t sym ) {
 
 /** a press of keycode (xkb's) for the popup that has the keyboard, the
  * bindings for what it doesn't take; returns whether either took it */
-int key_popup( awl_server_t *srv, KeyboardGroup *group, uint32_t keycode, uint32_t mods ) {
+static int key_popup( awl_server_t *srv, KeyboardGroup *group, uint32_t keycode, uint32_t mods ) {
     struct xkb_state *state = group->wlr_group->keyboard.xkb_state;
     const xkb_keysym_t *syms;
     int handled = 0, nsyms = xkb_state_key_get_syms(state, keycode, &syms);
@@ -385,7 +385,7 @@ int key_popup( awl_server_t *srv, KeyboardGroup *group, uint32_t keycode, uint32
     return handled;
 }
 
-void key_press( struct wl_listener *listener, void *data ) {
+static void key_press( struct wl_listener *listener, void *data ) {
     /* This event is raised when a key is pressed or released. */
     KeyboardGroup *group = wl_container_of(listener, group, key);
     awl_server_t *srv = group->srv;
@@ -468,7 +468,7 @@ void key_press( struct wl_listener *listener, void *data ) {
             event->keycode, event->state);
 }
 
-void key_press_mod( struct wl_listener *listener, void *data ) {
+static void key_press_mod( struct wl_listener *listener, void *data ) {
     /* This event is raised when a modifier key, such as shift or alt, is
      * pressed. We simply communicate this to the client. */
     KeyboardGroup *group = wl_container_of(listener, group, modifiers);
@@ -481,7 +481,7 @@ void key_press_mod( struct wl_listener *listener, void *data ) {
             &group->wlr_group->keyboard.modifiers);
 }
 
-int key_repeat( void *data ) {
+static int key_repeat( void *data ) {
     KeyboardGroup *group = data;
     awl_server_t *srv = group->srv;
     if (!group->nsyms || group->wlr_group->keyboard.repeat_info.rate <= 0)
@@ -538,7 +538,7 @@ static void untrack_input_device( struct wl_listener *listener, void *data ) {
     free(d);
 }
 
-void track_input_device( awl_server_t *srv, struct wlr_input_device *device ) {
+static void track_input_device( awl_server_t *srv, struct wlr_input_device *device ) {
     InputDevice *d = calloc_or_die(1, sizeof(*d));
     d->device = device;
     LISTEN(&device->events.destroy, &d->destroy, untrack_input_device);
@@ -630,7 +630,7 @@ void input_configure( awl_server_t *srv ) {
         if (d->device->type == WLR_INPUT_DEVICE_POINTER)
             configure_pointer(srv->cfg, wlr_pointer_from_input_device(d->device));
     if (srv->cfg->idle_mode != srv->input->applied.idle_mode)
-        toggle_idle_inhibit(srv, &(Arg){ .i = (int)(srv->input->applied.idle_mode = srv->cfg->idle_mode) });
+        set_idle_mode(srv, (int)(srv->input->applied.idle_mode = srv->cfg->idle_mode));
     /* again, for a changed idle_seconds */
     srv->input->idle_armed = 0;
     idle_arm(srv);

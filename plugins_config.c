@@ -212,23 +212,21 @@ void awl_config_ipc_actions( void (*add)( const char* name, void* ctx ), void* c
  * awl_opt_int_t or awl_opt_color_t) is set with AWL_SET(setting, value).
  * ====================================================================== */
 
+/** rule(s) are applied when a new client appears. id/tag/title is matched,
+ * everything else is set. */
 static const Rule rules[] = {
-    /* app_id             title       tags mask     is_floating   monitor w h blur 1-alpha inhibit_idle self_resize xdg_tag */
-    { "python3",          "Figure",   0,            1,           -1,   0,   0, 0, 0, 0, 0, NULL },
-    { "wdisplays",        NULL,       0,            1,           -1,   0,   0, 0, 0, 0, 0, NULL },
-
-    { "zoom",             NULL,       0,            1,           -1,   0,   0, 0, 0, 0, 1, NULL },
-    { "Zoom",             NULL,       0,            1,           -1,   0,   0, 0, 0, 0, 1, NULL },
-
-    { "org.telegram.desktop",NULL,    1<<7,         0,           -1,   0,   0, 0, 0, 0, 0, NULL },
-    { "signal",           "Signal",   1<<7,         0,           -1,   0,   0, 0, 0, 0, 0, NULL },
-    { "mattermost-desktop","Mattermost Desktop App",1<<7,0,      -1,   0,   0, 0, 0, 0, 0, NULL },
-
-    { "org.gnome.Evolution",NULL,     1<<8,         0,           -1,   0,   0, 0, 0, 0, 0, NULL },
-    { "evolution-alarm-notify", NULL, 1<<8,         1,           -1,   0,   0, 0, 0, 0, 0, NULL },
-    { "org.pulseaudio.pavucontrol","Volume Control",0,1,         -1,   0,   0, 0, 0, 0, 0, NULL },
-    { "kitty",            NULL,       0,            1,           -1,-1000,-600,1, 0, 0, 0, "floating" },
-    // { "kitty",            NULL,       0,            0,           -1,   0,   0, 0, 0, 0 },
+    { .id="python3", .title="Figure", .is_floating=true, },
+    { .id="wdisplays", .is_floating=true, },
+    { .id="zoom", .is_floating=true, .self_resize=true, },
+    { .id="Zoom", .is_floating=true, .self_resize=true, },
+    { .id="org.telegram.desktop", .tags=1<<7, },
+    { .id="signal", .title="Signal", .tags=1<<7, },
+    { .id="mattermost-desktop", .title="Mattermost Desktop App", .tags=1<<7, },
+    { .id="org.gnome.Evolution", .tags=1<<8, },
+    { .id="evolution-alarm-notify", .tags=1<<8, .is_floating=1, },
+    { .id="org.pulseaudio.pavucontrol", .title="Volume Control", .is_floating=true, },
+    { .id="kitty", .xdg_tag="floating", .borderwidth=1+0, .radius=25, .w=-1000, .h=-600,
+                                        .blur=true, .is_floating=true, },
 };
 
 /* layout(s); set_layout/cycle_layout switch between them. After a reload

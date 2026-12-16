@@ -93,7 +93,7 @@ struct awl_lock {
     struct wl_event_source *recover_idle;
     /** lockers :c:func:`lock_recover` started since the last unlock */
     unsigned restarts;
-    /** the locker :c:func:`lock_screen` started, until it exits; 0 if none
+    /** the locker :c:func:`lock_start` started, until it exits; 0 if none
      * or awlock (``locker_client``) */
     pid_t locker_pid;
     /** awlock, the lock helper's (awl_lockhelper.h): its Wayland client,
@@ -154,7 +154,7 @@ static void map_lock_surface( struct wl_listener *listener, void *data ) {
 /** The locker made a surface for a monitor: it goes into the lock's scene
  * at the monitor, the pointer enters it if over that monitor, and the
  * keyboard if it is the selected one. */
-void create_lock_surface( struct wl_listener *listener, void *data ) {
+static void create_lock_surface( struct wl_listener *listener, void *data ) {
     SessionLock *lock = wl_container_of(listener, lock, new_surface);
     awl_server_t *srv = lock->srv;
     struct wlr_session_lock_surface_v1 *lock_surface = data;
@@ -179,7 +179,7 @@ void create_lock_surface( struct wl_listener *listener, void *data ) {
         client_notify_enter(srv, lock_surface->surface, wlr_seat_get_keyboard(srv->seat));
 }
 
-void destroy_lock( awl_server_t *srv, SessionLock *lock, int unlock ) {
+static void destroy_lock( awl_server_t *srv, SessionLock *lock, int unlock ) {
     wlr_seat_keyboard_notify_clear_focus(srv->seat);
     /* a crashed locker leaves the screen locked, but only under awl's blur:
      * a suspend now waits for the next locker */
@@ -242,7 +242,7 @@ void destroy_lock_surface( struct wl_listener *listener, void *data ) {
     }
 }
 
-void destroy_session_lock( struct wl_listener *listener, void *data ) {
+static void destroy_session_lock( struct wl_listener *listener, void *data ) {
     SessionLock *lock = wl_container_of(listener, lock, destroy);
     awl_server_t *srv = lock->srv;
     (void)data;
@@ -254,7 +254,7 @@ void destroy_session_lock( struct wl_listener *listener, void *data ) {
  * that never draws, an output that doesn't render). The logind thread waits
  * for that before it lets a suspend go ahead, so the last image before
  * sleep, and the first after it, is the locker's. */
-void lock_covered( awl_server_t *srv ) {
+static void lock_covered( awl_server_t *srv ) {
     Monitor *m;
     if (!srv->lock->covered_pending)
         return;
@@ -267,7 +267,7 @@ void lock_covered( awl_server_t *srv ) {
     awl_plugins_set_covered(srv->proc, 1);
 }
 
-int covered_timeout( void *data ) {
+static int covered_timeout( void *data ) {
     awl_server_t *srv = data;
     if (srv->lock->covered_pending)
         awl_wrn_printf("lock: not drawn on every output after %d ms, covered anyway\n",
@@ -279,7 +279,7 @@ int covered_timeout( void *data ) {
 
 /** :c:member:`awl_process_t.lock`'s fd's event handler: a lock request, a
  * new logind thread state */
-int lock_fire( int fd, uint32_t mask, void *data ) {
+static int lock_fire( int fd, uint32_t mask, void *data ) {
     awl_server_t *srv = data;
     uint64_t count;
     unsigned flags;
@@ -288,7 +288,7 @@ int lock_fire( int fd, uint32_t mask, void *data ) {
     if (read(fd, &count, sizeof count) < 0) {}
     flags = atomic_load(&srv->proc->lock.logind_flags);
     if (atomic_exchange(&srv->proc->lock.requested, 0))
-        lock_screen(srv, NULL);
+        lock_start(srv);
     if (flags != srv->lock->logind_flags) {
         srv->lock->logind_flags = flags;
         logind_update(srv);
@@ -365,17 +365,8 @@ static bool start_awlock( awl_server_t *srv, const char *const *argv ) {
 }
 #endif
 
-/** Starts :c:member:`cfg->lock.locker <awl_config_t.lock.locker>`, unless a
- * lock is in place (a locker holds it) or the one started last is still running
- * and yet to lock. While locked without a lock (the locker crashed), a new
- * locker takes over; awl starts one itself then too (:c:func:`lock_recover`). A
- * locker that doesn't lock within :c:macro:`LOCKER_START_MS` is stopped
- * (:c:func:`locker_late`). awlock, :c:macro:`AWL_LOCKER`, is part of awl: a
- * fork of the lock helper (awl_lockhelper.h), on a socket awl made its client
- * of. Any other locker is looked for in ``PATH``. */
-void lock_screen( awl_server_t *srv, const Arg *arg ) {
+void lock_start( awl_server_t *srv ) {
     const char *const *argv = srv->cfg->lock.locker;
-    (void)arg;
     if (srv->lock->cur || srv->lock->closing)
         return;
     if (srv->lock->locker_pid > 0 || srv->lock->locker_client) {
@@ -405,7 +396,7 @@ void lock_screen( awl_server_t *srv, const Arg *arg ) {
 
 /** wakes the main loop, which then looks at proc's lock: requested and
  * logind_flags (:c:func:`lock_fire`); any thread */
-void lock_wake( awl_process_t *proc ) {
+static void lock_wake( awl_process_t *proc ) {
     int fd = atomic_load(&proc->lock.fd);
     uint64_t one = 1;
     /* EAGAIN only happens if the counter would overflow, i.e. the main loop
@@ -414,7 +405,7 @@ void lock_wake( awl_process_t *proc ) {
 }
 
 /** what the logind thread has to listen for */
-unsigned logind_needed( const awl_config_t *cfg ) {
+static unsigned logind_needed( const awl_config_t *cfg ) {
     return AWL_LOGIND_LOCK | (cfg->lock.on_suspend ? AWL_LOGIND_SLEEP : 0);
 }
 
@@ -422,7 +413,7 @@ unsigned logind_needed( const awl_config_t *cfg ) {
  * logind_needed() for :c:macro:`LOGIND_GRACE_MS` (it starts and reconnects within that,
  * a plugin reload too), down as soon as it does. That covers a thread that
  * never reports at all, e.g. without a plugin library. */
-void logind_update( awl_server_t *srv ) {
+static void logind_update( awl_server_t *srv ) {
     if (!(logind_needed(srv->cfg) & ~srv->lock->logind_flags)) {
         srv->lock->logind_missing = 0;
         wl_event_source_timer_update(srv->lock->logind_timer, 0);
@@ -437,7 +428,7 @@ void logind_update( awl_server_t *srv ) {
     }
 }
 
-int logind_timeout( void *data ) {
+static int logind_timeout( void *data ) {
     awl_server_t *srv = data;
     unsigned missing = logind_needed(srv->cfg) & ~srv->lock->logind_flags;
     if (missing == (AWL_LOGIND_LOCK | AWL_LOGIND_SLEEP))
@@ -494,7 +485,7 @@ void lock_session( struct wl_listener *listener, void *data ) {
     lock_covered(srv);
 }
 
-void unlock_session( struct wl_listener *listener, void *data ) {
+static void unlock_session( struct wl_listener *listener, void *data ) {
     SessionLock *lock = wl_container_of(listener, lock, unlock);
     awl_server_t *srv = lock->srv;
     (void)data;
@@ -639,7 +630,7 @@ static void lock_recover( void *data ) {
     lock->restarts++;
     awl_wrn_printf("lock: %s gone, locked without a locker; starting another (%u of %d)\n",
             lock->locker_name, lock->restarts, LOCKER_RESTARTS);
-    lock_screen(srv, NULL);
+    lock_start(srv);
 }
 
 void locker_exited( awl_server_t *srv, pid_t pid ) {

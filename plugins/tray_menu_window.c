@@ -13,6 +13,7 @@
  * comes through sni.c's mailbox, awl_window's callbacks are awl's. */
 
 #include "tray_menu.h"
+#include "sni_menu.h"
 #include "tray_tooltip.h"
 #include "../awl_log.h"
 #include "../plugins.h"

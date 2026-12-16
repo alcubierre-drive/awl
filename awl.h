@@ -169,27 +169,38 @@ typedef struct {
     const char *name, *value;
 } EnvVar;
 
-/** A rule for new windows whose app id and title contain id and title (NULL:
- * any), :c:member:`awl_config_t.rules`; every rule that matches counts.
- * inhibit_idle: the window, while visible, inhibits idle as an idle inhibitor
- * would (:c:func:`check_idle_inhibitor`).
- * self_resize: the window may resize itself (Zoom opening a side panel);
- * floating it gets that size, tiled it is sent its tile's size again instead
- * of being cut to it.
- * xdg_tag: contained in the tag the client gave the window (xdg-toplevel-tag,
- * set before it first shows), NULL: any. */
+/** A rule for new windows whose app id and title contain id, title, and xdg_tag
+ * (NULL: any). In :c:member:`awl_config_t.rules` every rule that matches is
+ * applied.
+ *
+ * | tags: bitmask of the tags
+ * | borderwidth: 1+bw, 0=default
+ * | monitor: 1+mon, 0=default
+ * | w, h: positive: bottom-right-anchored, negative: center-anchored size of window
+ * | one_minus_alpha: opacity of the client surface, applied by the compositor.
+ * |                  Use only if the window doesn't expose opacity itself.
+ * | blur: give the client scene node a blur node below it to make transparent
+ * |       clients blurred.
+ * | radius: corner radius of the client surface (and its blur), logical
+ * |         pixels; such a client has no border. 0=off
+ * | is_floating: start in F mode
+ * | inhibit_idle: act as idle inhibitor while open (:c:func:`check_idle_inhibitor`)
+ * | self_resize: allow the window to self-resize
+ */
 typedef struct {
     const char *id;
     const char *title;
-    uint32_t tags;
-    bool is_floating;
-    short monitor;
-    int w, h;
-    bool blur;
-    float one_minus_alpha;
-    bool inhibit_idle;
-    bool self_resize;
     const char *xdg_tag;
+    uint32_t tags;
+    uint16_t borderwidth;
+    uint16_t monitor;
+    int w, h;
+    float one_minus_alpha;
+    short radius;
+    bool blur:1;
+    bool is_floating:1;
+    bool inhibit_idle:1;
+    bool self_resize:1;
 } Rule;
 
 /**
@@ -482,7 +493,7 @@ typedef struct awl_config_t {
      * key or motion; 0: never */
     float idle_seconds;
     /** the :c:enum:`awl_idle_mode` awl starts in, and switches to when a
-     * reload changes this; :c:func:`toggle_idle_inhibit` changes it until then */
+     * reload changes this; :c:func:`set_idle_mode` changes it until then */
     awl_idle_mode_t idle_mode;
     /** what runs after :c:member:`~awl_config_t.idle_seconds`, in order */
     struct { const IdleAction *v; size_t n; } on_idle;

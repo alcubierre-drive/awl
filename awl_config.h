@@ -49,11 +49,7 @@ void wlr_log_setup( awl_server_t *srv );
 void update_plugin_pause( awl_server_t *srv );
 
 /* the functions the config binds keys and buttons to (`Key.func`,
- * `Button.func`) and arranges its layouts with (`Layout.arrange`), defined
- * in the modules they belong to */
+ * `Button.func`), defined in awl_config.c */
 #define AWL_ACTION_REGISTER(name) void name(awl_server_t *srv, const Arg *arg);
 AWL_ACTIONS
 #undef AWL_ACTION_REGISTER
-#define AWL_LAYOUT_REGISTER(name) void name(awl_server_t *srv, Monitor *m);
-AWL_ARRANGES
-#undef AWL_LAYOUT_REGISTER

@@ -27,9 +27,13 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdatomic.h>
+#include <systemd/sd-bus.h>
 #include <systemd/sd-event.h>
 #include "../icons/icon.h"
 #include "handles.h"
+#include "tray_menu.h"
+
+struct sni_menus_t;
 
 /** an item's Status */
 enum awl_sni_status { AWL_SNI_PASSIVE, AWL_SNI_ACTIVE, AWL_SNI_ATTENTION };
@@ -111,3 +115,38 @@ void sni_scroll( awl_sni_t* s, uint64_t serial, int delta, int horizontal );
  * open one, so nothing waits for a bar to be drawn; the bar widget calls
  * this on every measure too. */
 void sni_main_poll( awl_sni_t* s );
+
+/* ---- any thread, run on the tray's loop (sni.c); s NULL: dropped ---- */
+
+/** the main thread wants a snapshot of serial's menu for request gen */
+void awl_tray_menu_request( awl_sni_t* s, uint64_t serial, uint32_t gen );
+/** sends Event( id, event ) ("opened", "closed", "clicked") for serial's menu;
+ * "opened" and "closed" of id 0 also tell the tray whether it is open */
+void awl_tray_menu_event( awl_sni_t* s, uint64_t serial, int32_t id, const char* event );
+
+/* ---- the loop, for the menus (sni_menu.h) ---- */
+
+/** s's menus */
+struct sni_menus_t* sni_menus( awl_sni_t* s );
+/** s's icon themes, current */
+awl_icons_t* sni_themes( awl_sni_t* s );
+/** hand snap to the main thread (tray_menu_window.c) */
+void sni_to_main_snap( awl_sni_t* s, awl_tray_menu_snap_t* snap );
+/** tell the main thread (tray_menu_window.c) that serial's menu is gone */
+void sni_to_main_gone( awl_sni_t* s, uint64_t serial );
+
+/** what an asynchronous call's callback gets as its userdata: the tray,
+ * and a number to find what the call was for (a serial, say), which may
+ * be gone by the time it is answered */
+typedef struct sni_cookie_t {
+    awl_sni_t* s;
+    uint64_t v;
+} sni_cookie_t;
+
+/** sd_bus_call_method_async() with a cookie of s and v as callback's
+ * userdata, freed with the call (answered or not) */
+int sni_call_method_async( awl_sni_t* s, uint64_t v, sd_bus* bus, const char* destination, const char* path,
+                           const char* interface, const char* member, sd_bus_message_handler_t callback,
+                           const char* types, ... );
+/** sd_bus_call_async() of call, alike */
+int sni_call_async( awl_sni_t* s, uint64_t v, sd_bus* bus, sd_bus_message* call, sd_bus_message_handler_t callback );

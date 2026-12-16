@@ -445,7 +445,7 @@ void awl_brightness_adjust( awl_plugin_data_t* p, float delta );
  * (:c:func:`backlight_toggle`); without osd, the OSD keeps quiet about what
  * follows (:c:func:`awl_osd_brightness_hush`). Main thread. */
 void awl_backlight_toggle( awl_plugin_data_t* p, int osd );
-/** plugins.c: the next :c:enum:`awl_idle_mode` (:c:func:`toggle_idle_inhibit`);
+/** plugins.c: the next :c:enum:`awl_idle_mode` (:c:func:`set_idle_mode`);
  * the osd's notification follows */
 void awl_idle_inhibit_toggle( awl_plugin_data_t* p );
 

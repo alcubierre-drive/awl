@@ -72,17 +72,6 @@ typedef struct awl_tray_menu_snap_t {
     int nnodes;
 } awl_tray_menu_snap_t;
 
-/** frees snap with its entries' strings (sni_menu.c); NULL is a no-op */
-void awl_tray_menu_snap_free( awl_tray_menu_snap_t* snap );
-
-/* ---- any thread, run on the tray's loop (sni.c); s NULL: dropped ---- */
-
-/** the main thread wants a snapshot of serial's menu for request gen */
-void awl_tray_menu_request( awl_sni_t* s, uint64_t serial, uint32_t gen );
-/** sends Event( id, event ) ("opened", "closed", "clicked") for serial's menu;
- * "opened" and "closed" of id 0 also tell the tray whether it is open */
-void awl_tray_menu_event( awl_sni_t* s, uint64_t serial, int32_t id, const char* event );
-
 /* ---- awl's main thread (tray_menu_window.c); NULL: closed, a no-op ---- */
 
 /** the menus' window, made on first use; p is the root, whose tray

@@ -124,6 +124,7 @@ struct Client {
     struct wlr_scene_buffer *clock[2][2];
     struct wlr_scene_blur *blur;
     float one_minus_alpha;
+    int radius;
     struct wlr_scene_tree *scene_surface;
     struct wl_list link;
     struct wl_list focus_link;
@@ -180,11 +181,11 @@ struct Client {
 
 /** a view's layout and its settings, :c:member:`Monitor.tag_layouts` */
 struct PertagLayout {
-    /** the selected layout lt[sel_layout_index] and the previous one (:c:func:`set_layout`) */
+    /** the selected layout lt[sel_layout_index] and the previous one (:c:func:`mon_set_layout`) */
     const Layout *lt[2];
     /** which of :c:member:`~PertagLayout.lt` is selected */
     unsigned int sel_layout_index;
-    /** master area share (:c:func:`set_master_factor`) */
+    /** master area share (:c:func:`mon_set_master_factor`) */
     float master_factor;
     /** number of master clients (change_master_count()) */
     int master_count;

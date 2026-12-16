@@ -91,11 +91,7 @@ static int redraw_fire( int fd, uint32_t mask, void* data ) {
 }
 
 
-void switch_vt( awl_server_t *srv, const Arg *arg ) {
-    wlr_session_change_vt(srv->session, arg->ui);
-}
-
-void cleanup( awl_server_t *srv ) {
+static void cleanup( awl_server_t *srv ) {
     sigset_t quit_sigs;
 
     if (srv->redraw_source) wl_event_source_remove(srv->redraw_source);
@@ -168,7 +164,7 @@ void cleanup( awl_server_t *srv ) {
     input_free(srv);
 }
 
-void cleanup_listeners( awl_server_t *srv ) {
+static void cleanup_listeners( awl_server_t *srv ) {
     wl_list_remove(&srv->listen.cursor_axis.link);
     wl_list_remove(&srv->listen.cursor_button.link);
     wl_list_remove(&srv->listen.cursor_frame.link);
@@ -200,7 +196,7 @@ void cleanup_listeners( awl_server_t *srv ) {
     wl_list_remove(&srv->listen.new_session_lock.link);
 }
 
-void gpu_reset( struct wl_listener *listener, void *data ) {
+static void gpu_reset( struct wl_listener *listener, void *data ) {
     awl_server_t *srv = wl_container_of(listener, srv, listen.gpu_reset);
     struct wlr_renderer *old_renderer = srv->renderer;
     struct wlr_allocator *old_alloc = srv->alloc;
@@ -231,19 +227,14 @@ void gpu_reset( struct wl_listener *listener, void *data ) {
     awl_redraw_request(srv->proc);
 }
 
-int handle_sigquit( int signo, void *data ) {
+static int handle_sigquit( int signo, void *data ) {
     awl_server_t *srv = data;
     (void)signo;
-    quit(srv, NULL);
+    wl_display_terminate(srv->dpy);
     return 0;
 }
 
-void quit( awl_server_t *srv, const Arg *arg ) {
-    (void)arg;
-    wl_display_terminate(srv->dpy);
-}
-
-void run( awl_server_t *srv, char *startup_cmd, int no_lock ) {
+static void run( awl_server_t *srv, char *startup_cmd, int no_lock ) {
     /* Add a Unix socket to the Wayland display. */
     const char *socket = wl_display_add_socket_auto(srv->dpy);
     if (!socket)
@@ -294,7 +285,7 @@ void run( awl_server_t *srv, char *startup_cmd, int no_lock ) {
 
     /* -L: not even if the config says so (test/live.sh's instances) */
     if (srv->cfg->lock.at_start && !no_lock)
-        lock_screen(srv, NULL);
+        lock_start(srv);
 
     /* Run the Wayland event loop. This does not return until you exit the
      * compositor. Starting the backend rigged up all of the necessary event
@@ -303,7 +294,7 @@ void run( awl_server_t *srv, char *startup_cmd, int no_lock ) {
     wl_display_run(srv->dpy);
 }
 
-void setup( awl_server_t *srv ) {
+static void setup( awl_server_t *srv ) {
     sigset_t handled;
 
     /* These signals are handled in the event loop (a signalfd). That

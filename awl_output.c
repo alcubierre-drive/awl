@@ -21,7 +21,7 @@ static void request_mon_state( struct wl_listener *listener, void *data );
 static void outputs_update( awl_server_t *srv );
 
 
-void cleanup_mon( struct wl_listener *listener, void *data ) {
+static void cleanup_mon( struct wl_listener *listener, void *data ) {
     Monitor *m = wl_container_of(listener, m, destroy);
     awl_server_t *srv = m->srv;
     LayerSurface *l, *tmp;
@@ -67,7 +67,7 @@ void cleanup_mon( struct wl_listener *listener, void *data ) {
     srv->out.in_cleanup_mon = 0;
 }
 
-void close_mon( awl_server_t *srv, Monitor *m ) {
+static void close_mon( awl_server_t *srv, Monitor *m ) {
     if (m && m->bar.m && m->show_bar) { toggle_bar_mon(srv, m); m->closed_bar=1; }
     /* update sel_mon if needed and
      * move closed monitor's clients to the focused one */
@@ -219,21 +219,13 @@ void set_sel_mon( awl_server_t *srv, Monitor *m ) {
     bars_dirty(srv);
 }
 
-void focus_monitor( awl_server_t *srv, const Arg *arg ) {
-    Monitor *m = next_mon(srv, arg->i);
-    /* next_mon() returns NULL when no monitor is enabled -- keep sel_mon as it
-     * is rather than handing NULL to everything that dereferences it */
-    if (!m) return;
-    focus_client(srv, focus_top(srv, srv->out.sel_mon = m), 1);
-}
-
 void output_mgr_apply( struct wl_listener *listener, void *data ) {
     awl_server_t *srv = wl_container_of(listener, srv, listen.output_mgr_apply);
     struct wlr_output_configuration_v1 *config = data;
     output_mgr_apply_or_test(srv, config, 0);
 }
 
-void output_mgr_apply_or_test( awl_server_t *srv, struct wlr_output_configuration_v1 *config, int test ) {
+static void output_mgr_apply_or_test( awl_server_t *srv, struct wlr_output_configuration_v1 *config, int test ) {
     /*
      * Called when a client such as wlr-randr requests a change in output
      * configuration. This is only one way that the layout can be changed,
@@ -324,11 +316,7 @@ static void profile_refused( awl_server_t *srv, const char *name, const char *wh
     awl_notifications_send(srv, &n);
 }
 
-/** The output_profile action: applies the :c:type:`OutputProfile` named arg->v.
- * This function is not available in the host IPC because it doesn't take an
- * integer arg. */
-void output_profile( awl_server_t *srv, const Arg *arg ) {
-    const char *name = arg->v;
+void apply_output_profile( awl_server_t *srv, const char *name ) {
     const OutputProfile *p = NULL;
     const OutputSetting *s;
     Monitor *m;
@@ -430,7 +418,7 @@ static int resize_late( Client *c, const struct timespec *now ) {
     return 1;
 }
 
-void render_mon( struct wl_listener *listener, void *data ) {
+static void render_mon( struct wl_listener *listener, void *data ) {
     /* This function is called every time an output is ready to display a frame,
      * generally at the output's refresh rate (e.g. 60Hz). */
     Monitor *m = wl_container_of(listener, m, frame);
@@ -449,9 +437,9 @@ void render_mon( struct wl_listener *listener, void *data ) {
             goto skip;
     }
 
-    /* make clients transparent before the commit; they change it back again otherwise */
+    /* make clients transparent and round before the commit; they change it back again otherwise */
     wl_list_for_each(c, &srv->clients.list, link) {
-        if (c->scene_surface && c->one_minus_alpha != 0) {
+        if (c->scene_surface && (c->one_minus_alpha != 0 || c->radius)) {
             wlr_scene_node_for_each_buffer(&c->scene_surface->node, scene_buffer_set_opacity, c);
         }
     }
@@ -464,7 +452,7 @@ skip:
     wlr_output_state_finish(&pending);
 }
 
-void request_mon_state( struct wl_listener *listener, void *data ) {
+static void request_mon_state( struct wl_listener *listener, void *data ) {
     Monitor *m = wl_container_of(listener, m, request_state);
     struct wlr_output_event_request_state *event = data;
     wlr_output_commit_state(event->output, event->state);
