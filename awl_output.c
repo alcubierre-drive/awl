@@ -185,11 +185,11 @@ void create_mon( struct wl_listener *listener, void *data ) {
 }
 
 Monitor *monitor_named( awl_server_t *srv, const char *name ) {
-    Monitor *m;
-    if (name)
-        FOR_EACH_MON(m, srv)
-            if (!strcmp(m->wlr_output->name, name))
-                return m;
+    if (name) {
+        Monitor *m; FOR_EACH_MON(m, srv) {
+            if (!strcmp(m->wlr_output->name, name)) return m;
+        }
+    }
     return NULL;
 }
 
@@ -202,9 +202,9 @@ float monitor_scale( Monitor *m ) {
 }
 
 Monitor *next_mon( awl_server_t *srv, int add ) {
-    Monitor *on[AWL_MAX_MONS], *m;
+    Monitor *on[AWL_MAX_MONS];
     int n = 0, sel = 0;
-    FOR_EACH_MON(m, srv) {
+    Monitor *m; FOR_EACH_MON(m, srv) {
         if (m == srv->out.sel_mon) sel = n;
         if (m->wlr_output->enabled) on[n++] = m;
     }
@@ -319,7 +319,6 @@ static void profile_refused( awl_server_t *srv, const char *name, const char *wh
 void apply_output_profile( awl_server_t *srv, const char *name ) {
     const OutputProfile *p = NULL;
     const OutputSetting *s;
-    Monitor *m;
     int on = 0;
 
     for (size_t i = 0; name && i < srv->cfg->output_profiles.n; i++)
@@ -334,13 +333,14 @@ void apply_output_profile( awl_server_t *srv, const char *name ) {
         if (!s->on)
             continue;
         int found = 0;
-        FOR_EACH_MON(m, srv)
+        Monitor *m; FOR_EACH_MON(m, srv)
             found |= output_matches(m->wlr_output, s->match);
         if (!found) {
             profile_refused(srv, name, "no output matches \"%s\"", s->match ? s->match : "");
             return;
         }
     }
+    Monitor *m;
     FOR_EACH_MON(m, srv) {
         s = profile_setting(p, m->wlr_output);
         on += s ? s->on : m->wlr_output->enabled || m->asleep;
@@ -526,10 +526,10 @@ static void outputs_update( awl_server_t *srv ) {
      */
     struct wlr_output_configuration_v1 *config
             = wlr_output_configuration_v1_create();
-    Client *c;
-    Monitor *m;
+    Client *c = NULL;
 
     /* First remove from the layout the disabled monitors */
+    Monitor *m;
     FOR_EACH_MON(m, srv) {
         if (m->wlr_output->enabled || m->asleep)
             continue;

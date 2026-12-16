@@ -200,7 +200,6 @@ static void gpu_reset( struct wl_listener *listener, void *data ) {
     awl_server_t *srv = wl_container_of(listener, srv, listen.gpu_reset);
     struct wlr_renderer *old_renderer = srv->renderer;
     struct wlr_allocator *old_alloc = srv->alloc;
-    struct Monitor *m;
     (void)data;
     /* must match setup(): the scene holds scenefx-only nodes (blur,
      * per-node opacity) that a plain wlroots renderer cannot render */
@@ -215,7 +214,7 @@ static void gpu_reset( struct wl_listener *listener, void *data ) {
 
     wlr_compositor_set_renderer(srv->compositor, srv->renderer);
 
-    FOR_EACH_MON(m, srv) {
+    struct Monitor *m; FOR_EACH_MON(m, srv) {
         wlr_output_init_render(m->wlr_output, srv->alloc, srv->renderer);
         /* the bar's texture dies with the old renderer, and the scene
          * no longer has the buffer to re-upload it from */

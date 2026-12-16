@@ -28,7 +28,7 @@
 #include "awl_host.h"
 
 /** The version both sides compare; see the top of this file. */
-#define AWL_PLUGIN_ABI 67
+#define AWL_PLUGIN_ABI 68
 /** The name of the library's only exported symbol, an :c:type:`awl_plugin_entry_t`. */
 #define AWL_PLUGIN_ENTRY "awl_plugin_entry"
 
@@ -58,7 +58,7 @@
     AWL_ACTION_REGISTER( toggle_per_tag ) AWL_ACTION_REGISTER( toggle_tag ) \
     AWL_ACTION_REGISTER( toggle_view ) AWL_ACTION_REGISTER( unminimize ) \
     AWL_ACTION_REGISTER( view ) AWL_ACTION_REGISTER( wallpaper ) \
-    AWL_ACTION_REGISTER( wallpaper_mode )
+    AWL_ACTION_REGISTER( wallpaper_mode ) AWL_ACTION_REGISTER( change_radius )
 
 #define AWL_ACTION_REGISTER( name ) void (*name)( awl_server_t* srv, const Arg* arg );
 /** awl's functions of :c:macro:`AWL_ACTIONS`, one ``void (*name)( awl_server_t*, const Arg* )`` each */

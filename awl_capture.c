@@ -372,9 +372,8 @@ static void compose( pixman_image_t *dst, pixman_image_t *src, Monitor *m, const
 }
 
 pixman_image_t *capture( awl_server_t *srv, const awl_box_t *box, float scale ) {
-    struct wlr_box in;
-    pixman_image_t *dst;
-    Monitor *m;
+    struct wlr_box in = {0};
+    pixman_image_t *dst = NULL;
     double s = scale;
     int n = 0;
 
@@ -383,11 +382,11 @@ pixman_image_t *capture( awl_server_t *srv, const awl_box_t *box, float scale ) 
     struct wlr_box want = { box->x, box->y, box->w, box->h };
     if (s <= 0) {
         s = 0;
-        FOR_EACH_MON(m, srv)
+        Monitor *m; FOR_EACH_MON(m, srv) {
             if (m->wlr_output->enabled && wlr_box_intersection(&in, &m->m, &want))
                 s = MAX(s, (double)m->wlr_output->scale);
-        if (s <= 0)
-            return NULL;
+        }
+        if (s <= 0) return NULL;
     }
     int w = (int)lround(box->w * s);
     int h = (int)lround(box->h * s);
@@ -398,7 +397,7 @@ pixman_image_t *capture( awl_server_t *srv, const awl_box_t *box, float scale ) 
     /* cleared: transparent where no monitor is */
     if (!(dst = pixman_image_create_bits(PIXMAN_a8r8g8b8, w, h, NULL, 0)))
         return NULL;
-    FOR_EACH_MON(m, srv) {
+    Monitor *m; FOR_EACH_MON(m, srv) {
         if (!m->wlr_output->enabled || !wlr_box_intersection(&in, &m->m, &want))
             continue;
         pixman_image_t *src = output_render(srv, m);

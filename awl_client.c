@@ -45,6 +45,14 @@ static void destroy_decoration( struct wl_listener *listener, void *data );
 static void maximize_notify( struct wl_listener *listener, void *data );
 static void request_decoration_mode( struct wl_listener *listener, void *data );
 
+bool client_visible_on( Client *C, Monitor *M ) {
+    return ((M) && (C)->mon == (M) && ((C)->tags & (M)->tagset[(M)->sel_tags]));
+}
+
+bool client_visible_on_active( Client *C, Monitor *M ) {
+    return (client_visible_on(C, M) && (C)->is_visible);
+}
+
 static void apply_bounds( Client *c, struct wlr_box *bbox ) {
     /* set minimum possible */
     c->geom.width = MAX(1 + 2 * (int)c->bw, c->geom.width);
@@ -467,14 +475,14 @@ void focus_stack_next( awl_server_t *srv, Client *sel, int dir ) {
         wl_list_for_each(c, &sel->link, link) {
             if (&c->link == &srv->clients.list)
                 continue; /* wrap past the sentinel node */
-            if (VISIBLE_ON_ACTIVE(c, sel->mon))
+            if (client_visible_on_active(c, sel->mon))
                 break; /* found it */
         }
     } else {
         wl_list_for_each_reverse(c, &sel->link, link) {
             if (&c->link == &srv->clients.list)
                 continue; /* wrap past the sentinel node */
-            if (VISIBLE_ON_ACTIVE(c, sel->mon))
+            if (client_visible_on_active(c, sel->mon))
                 break; /* found it */
         }
     }
@@ -494,7 +502,7 @@ void move_stack_next( awl_server_t *srv, Client *sel, int dir ) {
                 c = wl_container_of(&srv->clients.list, c, link);
                 break; /* wrap past the sentinel node */
             }
-            if (VISIBLE_ON(c, sel->mon) || &c->link == &srv->clients.list) {
+            if (client_visible_on(c, sel->mon) || &c->link == &srv->clients.list) {
                 break; /* found it */
             }
         }
@@ -504,7 +512,7 @@ void move_stack_next( awl_server_t *srv, Client *sel, int dir ) {
                 c = wl_container_of(&srv->clients.list, c, link);
                 break; /* wrap past the sentinel node */
             }
-            if (VISIBLE_ON(c, sel->mon) || &c->link == &srv->clients.list) {
+            if (client_visible_on(c, sel->mon) || &c->link == &srv->clients.list) {
                 break; /* found it */
             }
         }
@@ -520,7 +528,7 @@ void move_stack_next( awl_server_t *srv, Client *sel, int dir ) {
 Client *focus_top( awl_server_t *srv, Monitor *m ) {
     Client *c;
     wl_list_for_each(c, &srv->clients.focus_order, focus_link) {
-        if (VISIBLE_ON_ACTIVE(c, m))
+        if (client_visible_on_active(c, m))
             return c;
     }
     return NULL;
@@ -835,7 +843,7 @@ static void border_clock_mon( awl_server_t *srv, Monitor *m, int show ) {
     if (show && !any) {
         Client *c;
         wl_list_for_each(c, &srv->clients.list, link) {
-            if (VISIBLE_ON_ACTIVE(c, m)) {
+            if (client_visible_on_active(c, m)) {
                 any = 1;
                 break;
             }
@@ -874,16 +882,14 @@ void border_clock( awl_server_t *srv ) {
     const awl_config_t *cfg = srv->cfg;
     enum awl_border_clock_mode mode = srv->clients.clock_mode_set
             ? (enum awl_border_clock_mode)srv->clients.clock_mode : cfg->border_clock.mode;
-    Client *c, *sel = mode == BorderClockFocused ? focus_top(srv, srv->out.sel_mon) : NULL;
-    Monitor *m;
-    struct timespec ts;
+    Client *sel = mode == BorderClockFocused ? focus_top(srv, srv->out.sel_mon) : NULL;
 
     /* off, and hidden everywhere already */
     if (mode == BorderClockOff && !srv->clients.clock_on)
         return;
     srv->clients.clock_on = mode != BorderClockOff;
 
-    wl_list_for_each(c, &srv->clients.list, link) {
+    Client *c; wl_list_for_each(c, &srv->clients.list, link) {
         if (!c->clock[0][0])
             continue;
         int on = c == sel; /* without a border, 0 wide */
@@ -892,7 +898,7 @@ void border_clock( awl_server_t *srv ) {
         if (on)
             border_clock_client(srv, c);
     }
-    FOR_EACH_MON(m, srv)
+    Monitor *m; FOR_EACH_MON(m, srv)
         border_clock_mon(srv, m, mode == BorderClockScreen && m->wlr_output->enabled);
 
     if (mode == BorderClockOff) {
@@ -906,7 +912,7 @@ void border_clock( awl_server_t *srv ) {
         return;
     /* just past the next minute; at least every 15 s, as the timer's clock
      * stands still while suspended */
-    clock_gettime(CLOCK_REALTIME, &ts);
+    struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts);
     long ms = 60000 - (ts.tv_sec % 60) * 1000 - ts.tv_nsec / 1000000 + 50;
 
     wl_event_source_timer_update(srv->clients.clock_timer, (int)MIN(ms, cfg->border_clock.min_update_time_ms));
@@ -1032,9 +1038,14 @@ void set_mon( awl_server_t *srv, Client *c, Monitor *m, uint32_t new_tags ) {
     focus_client(srv, focus_top(srv, srv->out.sel_mon), 1);
 }
 
+void set_radius( awl_server_t *srv, Client *c, unsigned r ) {
+    if (!r) return;
+    c->radius = MAX(r, AWL_MAX_RADIUS);
+    arrange(srv, c->mon);
+}
+
 void set_border_width( awl_server_t *srv, Client *c, int bw ) {
-    if (c->is_fullscreen || c->radius)
-        return;
+    if (c->is_fullscreen || c->radius) return;
     c->bw = MIN(MAX(bw, 0), AWL_MAX_BORDER_WIDTH);
     arrange(srv, c->mon);
 }
@@ -1098,7 +1109,7 @@ void urgent( struct wl_listener *listener, void *data ) {
      * config has it only urgent */
     if (event->token->data == &activation_mark && c->mon && !srv->locked
             && !srv->cfg->notifications.activate_urgent) {
-        if (!VISIBLE_ON(c, c->mon) && (c->tags & TAG_MASK(srv->cfg))) {
+        if (!client_visible_on(c, c->mon) && (c->tags & TAG_MASK(srv->cfg))) {
             c->mon->sel_tags ^= 1;
             c->mon->tagset[c->mon->sel_tags] = c->tags & TAG_MASK(srv->cfg);
         }
@@ -1141,7 +1152,7 @@ void set_minimized( awl_server_t *srv, Client *c, int minimized ) {
 Client *hidden_top( awl_server_t *srv, Monitor *m ) {
     Client *c;
     wl_list_for_each(c, &srv->clients.focus_order, focus_link)
-        if (VISIBLE_ON(c, m) && !c->is_visible)
+        if (client_visible_on(c, m) && !c->is_visible)
             return c;
     return NULL;
 }
@@ -1159,7 +1170,6 @@ void clients_configure( awl_server_t *srv ) {
 
     /* borders: those at the old default width get the new one */
     if (srv->cfg->border_px != srv->clients.applied_border_px) {
-        Monitor *m;
         wl_list_for_each(c, &srv->clients.list, link) {
             if (c->is_fullscreen || c->radius || c->bw != srv->clients.applied_border_px)
                 continue;
@@ -1168,7 +1178,7 @@ void clients_configure( awl_server_t *srv ) {
                 resize(srv, c, c->geom, 0);
         }
         srv->clients.applied_border_px = srv->cfg->border_px;
-        FOR_EACH_MON(m, srv)
+        Monitor *m; FOR_EACH_MON(m, srv)
             arrange(srv, m);
     }
 
@@ -1399,7 +1409,7 @@ static inline int client_is_float_type( Client *c ) {
 int client_is_rendered_on_mon( Client *c, Monitor *m ) {
     /* This is needed for when you don't want to check formal assignment,
      * but rather actual displaying of the pixels.
-     * Usually VISIBLE_ON suffices and is also faster. */
+     * Usually client_visible_on suffices and is also faster. */
     struct wlr_surface_output *s;
     int unused_lx, unused_ly;
     if (!wlr_scene_node_coords(&c->scene->node, &unused_lx, &unused_ly))

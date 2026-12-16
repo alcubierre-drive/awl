@@ -32,6 +32,10 @@
 #ifndef AWL_MAX_MONS
 #define AWL_MAX_MONS 8
 #endif
+/** maximum radius a client's scene can carry via :c:func:`set_radius` */
+#ifndef AWL_MAX_RADIUS
+#define AWL_MAX_RADIUS 512
+#endif
 /** the widest :c:func:`set_border_width` makes a border (build with
  * ``-Dc_args=-DAWL_MAX_BORDER_WIDTH=n`` for another) */
 #ifndef AWL_MAX_BORDER_WIDTH

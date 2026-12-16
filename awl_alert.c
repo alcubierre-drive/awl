@@ -91,8 +91,7 @@ void awl_alert_addmon( awl_server_t* srv, Monitor* m ) {
 }
 
 void awl_alert_configure( awl_server_t *srv ) {
-    Monitor* m;
-    FOR_EACH_MON( m, srv ) {
+    Monitor* m; FOR_EACH_MON( m, srv ) {
         if (!m->alert) continue;
         wlr_scene_buffer_set_opacity( m->alert, srv->cfg->alert.opacity );
         m->alert_version = (unsigned int)-1;
@@ -156,8 +155,7 @@ void awl_alert_draw( awl_server_t* srv, Monitor* m ) {
 }
 
 void awl_alert_draw_all( awl_server_t *srv ) {
-    Monitor* m;
-    FOR_EACH_MON( m, srv )
+    Monitor* m; FOR_EACH_MON( m, srv )
         awl_alert_draw( srv, m );
 }
 

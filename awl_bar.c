@@ -454,9 +454,7 @@ static int bar_damage( const Buffer *buf, const Buffer *prev, pixman_region32_t 
 
 void draw_bars( awl_server_t *srv ) {
     if (srv->out.in_cleanup_mon) return;
-    Monitor *m = NULL;
-
-    FOR_EACH_MON(m, srv) {
+    Monitor *m; FOR_EACH_MON(m, srv) {
         if (m->wlr_output->enabled) draw_bar(srv, m);
     }
 }
@@ -623,8 +621,6 @@ void bar_remove_mon( awl_server_t *srv, Monitor *m ) {
 }
 
 void bar_widgets_clear( awl_server_t *srv ) {
-    Monitor *m;
-
     /* a hover popup gets its leave callback while that still exists */
     if (srv->bars->hover_active) {
         set_leave_pending(srv->bars, 0);
@@ -635,31 +631,27 @@ void bar_widgets_clear( awl_server_t *srv ) {
         wl_event_source_timer_update(srv->bars->hover_timer, 0);
     /* it hears that the pointer left, while it still can */
     update_view(srv->bars, NULL, 0);
-    FOR_EACH_MON(m, srv)
-        if (m->bar.m)
-            awl_bar_widgets_clear(&m->bar);
+    Monitor *m; FOR_EACH_MON(m, srv) {
+        if (m->bar.m) awl_bar_widgets_clear(&m->bar);
+    }
 }
 
 void bar_widgets_attach( awl_server_t *srv ) {
-    Monitor *m;
-
-    FOR_EACH_MON(m, srv)
-        if (m->bar.m)
-            awl_plugins_bar_widgets(srv->proc, &m->bar);
+    Monitor *m; FOR_EACH_MON(m, srv) {
+        if (m->bar.m) awl_plugins_bar_widgets(srv->proc, &m->bar);
+    }
 }
 
 void bar_configure( awl_server_t *srv ) {
-    Monitor *m;
-
     /* the bars' font, and with it their height */
     awl_font_retry(srv->proc);
-    if (!streq_null(srv->cfg->font, srv->bars->applied.font) || srv->cfg->font_size != srv->bars->applied.font_size) {
+    if (!streq_null(srv->cfg->font, srv->bars->applied.font)
+            || srv->cfg->font_size != srv->bars->applied.font_size) {
         free(srv->bars->applied.font);
         srv->bars->applied.font = strdup_null(srv->cfg->font);
         srv->bars->applied.font_size = srv->cfg->font_size;
-        FOR_EACH_MON(m, srv) {
-            if (!m->bar.m)
-                continue;
+        Monitor *m; FOR_EACH_MON(m, srv) {
+            if (!m->bar.m) continue;
             m->bar_area.scale = 0; /* update_bar() reloads it */
             update_bar(srv, m);
             arrange_layers(srv, m);
@@ -667,26 +659,29 @@ void bar_configure( awl_server_t *srv ) {
     }
     /* the bars' place, and whether they're shown: every bar follows a
      * change (toggle_bar's state otherwise stays) */
-    if (srv->bars->applied.top >= 0 && !!srv->cfg->bar.top != srv->bars->applied.top)
-        FOR_EACH_MON(m, srv)
+    if (srv->bars->applied.top >= 0 && !!srv->cfg->bar.top != srv->bars->applied.top) {
+        Monitor *m; FOR_EACH_MON(m, srv) {
             if (m->bar.m) {
                 arrange_layers(srv, m);
                 popups_update(srv, m);
             }
+        }
+    }
     srv->bars->applied.top = !!srv->cfg->bar.top;
-    if (srv->bars->applied.show >= 0 && !!srv->cfg->bar.show != srv->bars->applied.show)
-        FOR_EACH_MON(m, srv)
-            if (m->bar.m && m->show_bar != !!srv->cfg->bar.show)
-                toggle_bar_mon(srv, m);
+    if (srv->bars->applied.show >= 0 && !!srv->cfg->bar.show != srv->bars->applied.show) {
+        Monitor *m; FOR_EACH_MON(m, srv) {
+            if (m->bar.m && m->show_bar != !!srv->cfg->bar.show) toggle_bar_mon(srv, m);
+        }
+    }
     srv->bars->applied.show = !!srv->cfg->bar.show;
 
     /* the bars' emoji (update_bar() above reloaded them too, no harm) */
     if (!streq_null(srv->cfg->emoji_font, srv->bars->applied.emoji_font)) {
         free(srv->bars->applied.emoji_font);
         srv->bars->applied.emoji_font = strdup_null(srv->cfg->emoji_font);
-        FOR_EACH_MON(m, srv)
-            if (m->bar.m)
-                update_emoji_font(srv, m);
+        Monitor *m; FOR_EACH_MON(m, srv) {
+            if (m->bar.m) update_emoji_font(srv, m);
+        }
         bars_dirty(srv);
     }
     /* the popups' (update_bar() above reloaded it too, no harm) */
@@ -695,9 +690,8 @@ void bar_configure( awl_server_t *srv ) {
         free(srv->bars->applied.popup_font);
         srv->bars->applied.popup_font = strdup_null(srv->cfg->popup.font);
         srv->bars->applied.popup_font_size = srv->cfg->popup.font_size.v;
-        FOR_EACH_MON(m, srv) {
-            if (!m->bar.m || !m->bar.font)
-                continue;
+        Monitor *m; FOR_EACH_MON(m, srv) {
+            if (!m->bar.m || !m->bar.font) continue;
             update_font(m, &m->popup_font, srv->cfg->popup.font, srv->cfg->popup.font_size.v, "popup");
             popups_update(srv, m);
         }
@@ -708,14 +702,13 @@ void bar_configure( awl_server_t *srv ) {
         free(srv->bars->applied.desktop_font);
         srv->bars->applied.desktop_font = strdup_null(srv->cfg->desktop.font);
         srv->bars->applied.desktop_font_size = srv->cfg->desktop.font_size.v;
-        FOR_EACH_MON(m, srv) {
-            if (!m->bar.m || !m->bar.font)
-                continue;
+        Monitor *m; FOR_EACH_MON(m, srv) {
+            if (!m->bar.m || !m->bar.font) continue;
             update_font(m, &m->desktop_font, srv->cfg->desktop.font, srv->cfg->desktop.font_size.v, "desktop");
             desktop_fontchanged(srv->desktop, m);
         }
     }
-    FOR_EACH_MON(m, srv) {
+    Monitor *m; FOR_EACH_MON(m, srv) {
         wlr_scene_blur_set_strength(m->bar_blur, srv->cfg->blur.strength);
         wlr_scene_blur_set_alpha(m->bar_blur, srv->cfg->blur.alpha);
     }

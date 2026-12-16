@@ -11,9 +11,8 @@
 #include "awl_server.h"
 
 /** whether client C is on monitor M and one of its shown tags */
-#define VISIBLE_ON(C, M)         ((M) && (C)->mon == (M) && ((C)->tags & (M)->tagset[(M)->sel_tags]))
-#define VISIBLE_ON_ACTIVE(C, M)  (VISIBLE_ON(C, M) && (C)->is_visible)
-
+bool client_visible_on( Client *C, Monitor *M );
+bool client_visible_on_active( Client *C, Monitor *M );
 
 /* xdg-shell's new toplevels, popups and decorations, xdg-activation's
  * requests */
@@ -58,6 +57,8 @@ void set_minimized( awl_server_t *srv, Client *c, int minimized );
 Client *hidden_top( awl_server_t *srv, Monitor *m );
 /** puts c above the floating windows, or back */
 void set_on_top( awl_server_t *srv, Client *c, int on_top );
+/** changes the radius of a client, clamped to :c:macro:`AWL_MAX_RADIUS`) */
+void set_radius( awl_server_t *srv, Client *c, unsigned r );
 /** gives c a border bw wide (clamped to :c:macro:`AWL_MAX_BORDER_WIDTH`),
  * unless it is fullscreen */
 void set_border_width( awl_server_t *srv, Client *c, int bw );
@@ -103,7 +104,7 @@ const char *client_get_appid( Client *c );
 /** the title of c, "broken" if it has none */
 const char *client_get_title( Client *c );
 /** whether c is actually shown on m, not only assigned to it
- * (:c:macro:`VISIBLE_ON`, faster, usually suffices) */
+ * (:c:func:`client_visible_on`, faster, usually suffices) */
 int client_is_rendered_on_mon( Client *c, Monitor *m );
 /** whether the process of c is stopped, or not a child of awl's (assumed
  * stopped); X11: never */

@@ -255,10 +255,9 @@ static void destroy_session_lock( struct wl_listener *listener, void *data ) {
  * for that before it lets a suspend go ahead, so the last image before
  * sleep, and the first after it, is the locker's. */
 static void lock_covered( awl_server_t *srv ) {
-    Monitor *m;
     if (!srv->lock->covered_pending)
         return;
-    FOR_EACH_MON(m, srv)
+    Monitor *m; FOR_EACH_MON(m, srv)
         if (m->wlr_output->enabled && !m->lock_shown)
             return;
     srv->lock->covered_pending = 0;
@@ -443,7 +442,6 @@ static int logind_timeout( void *data ) {
 void lock_session( struct wl_listener *listener, void *data ) {
     awl_server_t *srv = wl_container_of(listener, srv, listen.new_session_lock);
     struct wlr_session_lock_v1 *session_lock = data;
-    Monitor *m;
     if (srv->lock->blur && srv->cfg->lock.blur) {
         wlr_scene_node_set_enabled(&srv->lock->blur->node, 1);
         AWL_wlr_scene_blur_set_shatter(srv->lock->blur, 0.01);
@@ -478,7 +476,7 @@ void lock_session( struct wl_listener *listener, void *data ) {
     wlr_session_lock_v1_send_locked(session_lock);
 
     /* covered once every output has shown a frame of it */
-    FOR_EACH_MON(m, srv)
+    Monitor *m; FOR_EACH_MON(m, srv)
         m->lock_shown = 0;
     srv->lock->covered_pending = 1;
     wl_event_source_timer_update(srv->lock->covered_timer, LOCK_COVER_MS);

@@ -19,8 +19,8 @@ void arrange( awl_server_t *srv, Monitor *m ) {
 
     wl_list_for_each(c, &srv->clients.list, link) {
         if (c->mon == m) {
-            wlr_scene_node_set_enabled(&c->scene->node, VISIBLE_ON_ACTIVE(c, m));
-            client_set_suspended(c, !VISIBLE_ON_ACTIVE(c, m));
+            wlr_scene_node_set_enabled(&c->scene->node, client_visible_on_active(c, m));
+            client_set_suspended(c, !client_visible_on_active(c, m));
         }
     }
 
@@ -62,7 +62,7 @@ void gapless_grid( awl_server_t *srv, Monitor *m ) {
     unsigned L = 0;
     Client *c = NULL;
     wl_list_for_each(c, &srv->clients.list, link)
-        if (VISIBLE_ON_ACTIVE(c, m) && !c->is_floating && !c->is_maximized && !c->is_fullscreen) L++;
+        if (client_visible_on_active(c, m) && !c->is_floating && !c->is_maximized && !c->is_fullscreen) L++;
     if (!L) return;
 
     float a_optimal = 16.f/10.f;
@@ -116,7 +116,7 @@ void gapless_grid( awl_server_t *srv, Monitor *m ) {
         across = use_Ndiv ? m->w.width : m->w.height;  // shared by the lines
     unsigned line = 0, cell = 0;
     wl_list_for_each(c, &srv->clients.list, link) {
-        if (!VISIBLE_ON_ACTIVE(c, m) || c->is_floating || c->is_maximized || c->is_fullscreen)
+        if (!client_visible_on_active(c, m) || c->is_floating || c->is_maximized || c->is_fullscreen)
             continue;
         int a0 = grid_edge(cell, counts[line], along), a1 = grid_edge(cell+1, counts[line], along),
             b0 = grid_edge(line, nlines, across),      b1 = grid_edge(line+1, nlines, across);
@@ -136,7 +136,7 @@ void bottom_stack( awl_server_t *srv, Monitor *m ) {
     const struct PertagLayout *l = mon_tag_layout(m);
 
     wl_list_for_each(c, &srv->clients.list, link)
-        if (VISIBLE_ON_ACTIVE(c, m) && !c->is_floating && !c->is_maximized && !c->is_fullscreen)
+        if (client_visible_on_active(c, m) && !c->is_floating && !c->is_maximized && !c->is_fullscreen)
             n++;
     if (n == 0)
         return;
@@ -150,7 +150,7 @@ void bottom_stack( awl_server_t *srv, Monitor *m ) {
 
     int i = 0, mx = 0, tx = m->w.x;
     wl_list_for_each(c, &srv->clients.list, link) {
-        if (!VISIBLE_ON_ACTIVE(c, m) || c->is_floating || c->is_maximized || c->is_fullscreen)
+        if (!client_visible_on_active(c, m) || c->is_floating || c->is_maximized || c->is_fullscreen)
             continue;
         if (i < l->master_count) {
             int w = (m->w.width - mx) / (MIN(n, l->master_count) - i);
@@ -176,7 +176,7 @@ void monocle( awl_server_t *srv, Monitor *m ) {
     int n = 0;
 
     wl_list_for_each(c, &srv->clients.list, link) {
-        if (!VISIBLE_ON_ACTIVE(c, m) || c->is_floating || c->is_fullscreen || c->is_maximized)
+        if (!client_visible_on_active(c, m) || c->is_floating || c->is_fullscreen || c->is_maximized)
             continue;
         resize(srv, c, m->w, 0);
         n++;
@@ -239,20 +239,17 @@ static const Layout *layout_moved( const awl_config_t *cfg, const Layout *l, con
 }
 
 void tags_configure( awl_server_t *srv ) {
-    Monitor *m;
-    Client *c;
-    FOR_EACH_MON(m, srv)
+    Monitor *m; FOR_EACH_MON(m, srv)
         for (size_t i = 0; i < LENGTH(m->tagset); i++)
             if (!(m->tagset[i] &= TAG_MASK(srv->cfg)))
                 m->tagset[i] = 1;
-    wl_list_for_each(c, &srv->clients.list, link)
+    Client *c; wl_list_for_each(c, &srv->clients.list, link)
         if (!(c->tags &= TAG_MASK(srv->cfg)))
             c->tags = 1;
 }
 
 void layouts_moved( awl_server_t *srv, const Layout *old, size_t n_old ) {
-    Monitor *m;
-    FOR_EACH_MON(m, srv) {
+    Monitor *m; FOR_EACH_MON(m, srv) {
         for (size_t j = 0; j < LENGTH(m->tag_layouts); j++)
             for (size_t i = 0; i < LENGTH(m->tag_layouts[j].lt); i++)
                 m->tag_layouts[j].lt[i] = layout_moved(srv->cfg, m->tag_layouts[j].lt[i], old, n_old);
@@ -280,7 +277,7 @@ void tile( awl_server_t *srv, Monitor *m ) {
     const struct PertagLayout *l = mon_tag_layout(m);
 
     wl_list_for_each(c, &srv->clients.list, link)
-        if (VISIBLE_ON_ACTIVE(c, m) && !c->is_floating && !c->is_fullscreen && !c->is_maximized)
+        if (client_visible_on_active(c, m) && !c->is_floating && !c->is_fullscreen && !c->is_maximized)
             n++;
     if (n == 0)
         return;
@@ -290,7 +287,7 @@ void tile( awl_server_t *srv, Monitor *m ) {
     if (n > l->master_count)
         mw = l->master_count ? (int)roundf(m->w.width * l->master_factor) : 0;
     wl_list_for_each(c, &srv->clients.list, link) {
-        if (!VISIBLE_ON_ACTIVE(c, m) || c->is_floating || c->is_fullscreen || c->is_maximized)
+        if (!client_visible_on_active(c, m) || c->is_floating || c->is_fullscreen || c->is_maximized)
             continue;
         if (i < l->master_count) {
             resize(srv, c, (struct wlr_box){.x = m->w.x, .y = m->w.y + my, .width = mw,
