@@ -125,7 +125,8 @@ static const awl_plugin_config_t awl_plugin_config_defaults = {
         .bell_icon_dnd = "notifications-disabled-symbolic",
     },
     .osd = {
-        .timeout = 1500, .width = AWL_SOME( 200 ), .image_size = AWL_SOME( 32 ),
+        .timeout = 1500, .at = AWL_WINDOW_AT_BOTTOM, .dx = 0, .dy = 0,
+        .width = AWL_SOME( 200 ), .image_size = AWL_SOME( 32 ),
         /* Adwaita, Breeze, Papirus have the volume's; the brightness's are
          * Papirus', then Adwaita's and Breeze's single one */
         .volume_icons = {

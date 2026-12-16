@@ -3,9 +3,9 @@
 /**
  * The notification a volume or brightness change brings
  * (:c:member:`awl_plugin_config_t.osd`): the new value as a bar beside an icon, no
- * text, one each for the volume and the brightness, replaced in place
- * while the changes go on. The wallpaper's and the desktop files' are
- * further below. Main thread.
+ * text, replaced in place while the changes go on. The wallpaper's and the
+ * desktop files' are further below; all of them are one notification, a
+ * new one replacing the last, at :c:member:`osd.at <awl_plugin_config_t.osd.at>`. Main thread.
  *
  * The daemons answer on their own threads, which wake awl for a redraw
  * (:c:func:`awl_osd_redraw`): for a while after a change is asked for, what the
@@ -65,9 +65,8 @@ void awl_osd_wallpaper_ask( awl_osd_t* o );
  * change was asked for and all asked for are done */
 void awl_osd_wallpaper_taken( awl_osd_t* o );
 /** text alone, centered, icon beside it (NULL, "": none; if dim and
- * symbolic, in :c:member:`colors.popup_dim <awl_colors_t.popup_dim>`), replacing the last of the same
- * notification tag */
-void awl_osd_text( awl_osd_t* o, const char* tag, const char* text, const char* icon, int dim );
+ * symbolic, in :c:member:`colors.popup_dim <awl_colors_t.popup_dim>`) */
+void awl_osd_text( awl_osd_t* o, const char* text, const char* icon, int dim );
 /** the desktop files' text alone, centered, :c:member:`osd.desktop_icon <awl_plugin_config_t.osd.desktop_icon>` beside it */
 void awl_osd_desktop( awl_osd_t* o, const char* text );
 /** do-not-disturb was turned on or off (:c:func:`awl_notify_set_dnd`): "Do not

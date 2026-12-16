@@ -278,6 +278,10 @@ typedef struct awl_plugin_config_t {
     struct {
         /** ms it stays after the last change */
         int timeout;
+        /** where it shows, an AWL_WINDOW_AT_* (awl.h) but a strip, moved by
+         * dx, dy; apart from notify's stack, which it doesn't move. All of
+         * them are one notification: a new one replaces the last. */
+        int at, dx, dy;
         /** its window's content width and its icon's size, logical pixels
          * (unset: notify's) */
         awl_opt_int_t width, image_size;

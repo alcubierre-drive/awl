@@ -272,6 +272,10 @@ enum awl_window_at {
     AWL_WINDOW_AT_CENTER,
     /** centered, at the top: a launcher's place */
     AWL_WINDOW_AT_TOP,
+    /** the other edges' centers */
+    AWL_WINDOW_AT_BOTTOM,
+    AWL_WINDOW_AT_LEFT,
+    AWL_WINDOW_AT_RIGHT,
     /** the corners: notifications' places */
     AWL_WINDOW_AT_TOP_LEFT,
     AWL_WINDOW_AT_TOP_RIGHT,

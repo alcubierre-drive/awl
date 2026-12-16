@@ -407,6 +407,13 @@ static void test_place( void ) {
     CHECK( x == 1280 + 1280 - 6 - 400 && y == 33 + 6 );
     awl_window_place_at( 1280, 1280, 33, 654, 400, 100, AWL_WINDOW_AT_BOTTOM_LEFT, 0, 0, 6, &x, &y );
     CHECK( x == 1280 + 6 && y == 33 + 654 - 6 - 100 );
+    /* the edges' centers */
+    awl_window_place_at( 1280, 1280, 33, 654, 400, 100, AWL_WINDOW_AT_BOTTOM, 0, 0, 6, &x, &y );
+    CHECK( x == 1280 + 440 && y == 33 + 654 - 6 - 100 );
+    awl_window_place_at( 1280, 1280, 33, 654, 400, 100, AWL_WINDOW_AT_LEFT, 0, 0, 6, &x, &y );
+    CHECK( x == 1280 + 6 && y == 33 + 277 );
+    awl_window_place_at( 1280, 1280, 33, 654, 400, 100, AWL_WINDOW_AT_RIGHT, 0, 0, 6, &x, &y );
+    CHECK( x == 1280 + 1280 - 6 - 400 && y == 33 + 277 );
     /* moved: notifications stacked down from a corner */
     awl_window_place_at( 1280, 1280, 33, 654, 400, 100, AWL_WINDOW_AT_TOP_RIGHT, 0, 110, 6, &x, &y );
     CHECK( y == 33 + 6 + 110 );

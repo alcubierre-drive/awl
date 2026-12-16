@@ -99,6 +99,7 @@ static awl_notif_send_t base( const awl_osd_t* o ) {
     n.urgency = AWL_NOTIF_LOW;
     n.flags = AWL_NOTIF_OSD;
     n.timeout = CFG->timeout;
+    n.tag = "osd";
     AWL_SET( n.look.width, CFG->width.v );
     AWL_SET( n.look.image_size, CFG->image_size.v );
     AWL_SET( n.look.frame_width, 0 );
@@ -116,7 +117,6 @@ static awl_notif_send_t notif( const awl_osd_t* o, kind_t k, long long s, const 
     if (k == OSD_VOLUME) {
         const float v = (float)(s / 4) / 1000.0f, max = pc->volume.max;
         const int muted = (int)(s & 2), speaker_muted = (int)(s & 1);
-        n.tag = "osd-volume";
         n.image = muted || v <= 0 ? pc->osd.volume_icons.muted
                 : speaker_muted ? pc->osd.volume_icons.headphones
                 : v <= 1.0f / 3 ? pc->osd.volume_icons.low
@@ -129,7 +129,6 @@ static awl_notif_send_t notif( const awl_osd_t* o, kind_t k, long long s, const 
         const float b = (float)s / 1000.0f;
         const char* const icons[] = { pc->osd.brightness_icons.off, pc->osd.brightness_icons.low,
                 pc->osd.brightness_icons.medium, pc->osd.brightness_icons.high };
-        n.tag = "osd-brightness";
         n.image = icons[brightness_level( b )];
         n.value = percent( b );
     }
@@ -335,7 +334,6 @@ void awl_osd_wallpaper( awl_osd_t* o ) {
         snprintf( title, sizeof title, "%d/%d%s%s%s", cur + 1, count, *mode ? " · " : "", mode, off );
     else
         snprintf( title, sizeof title, "%s%s", *mode ? mode : "Wallpaper", off );
-    n.tag = "osd-wallpaper";
     n.summary = title;
     n.image = CFG->wallpaper_icon && *CFG->wallpaper_icon ? CFG->wallpaper_icon : NULL;
     /* the position in the folder; no bar while a change is under way */
@@ -360,11 +358,10 @@ void awl_osd_brightness_hush( awl_osd_t* o ) {
     if (o) o->hushed = awl_now_ms() + WATCH_MS;
 }
 
-void awl_osd_text( awl_osd_t* o, const char* tag, const char* text, const char* icon, int dim ) {
+void awl_osd_text( awl_osd_t* o, const char* text, const char* icon, int dim ) {
     if (!o) return;
     awl_notif_send_t n = base( o );
     if (dim) AWL_SET( n.look.image, o->p->config.colors.popup_dim );
-    n.tag = tag;
     n.summary = text;
     n.image = icon && *icon ? icon : NULL;
     awl_notify_send( &n );
@@ -372,13 +369,13 @@ void awl_osd_text( awl_osd_t* o, const char* tag, const char* text, const char* 
 
 void awl_osd_desktop( awl_osd_t* o, const char* text ) {
     if (!o) return;
-    awl_osd_text( o, "osd-desktop", text, CFG->desktop_icon, 0 );
+    awl_osd_text( o, text, CFG->desktop_icon, 0 );
 }
 
 void awl_osd_dnd( awl_osd_t* o, int on ) {
     if (!o) return;
     const awl_plugin_config_t* pc = &o->p->plugin_config;
-    awl_osd_text( o, "osd-dnd", on ? "Do not disturb" : "Notifications enabled",
+    awl_osd_text( o, on ? "Do not disturb" : "Notifications enabled",
               on ? pc->notify.bell_icon_dnd : pc->notify.bell_icon, 0 );
 }
 
@@ -387,5 +384,5 @@ void awl_osd_idle_inhibit( awl_osd_t* o, awl_idle_mode_t mode ) {
     static const char* const texts[AWL_IDLE_MODES] = { "Idle inhibit on", "Idle inhibit off", "Idle off" };
     const char* const icons[AWL_IDLE_MODES] = { CFG->idle_icons.inhibitors, CFG->idle_icons.always,
             CFG->idle_icons.never };
-    awl_osd_text( o, "osd-idle-inhibit", texts[mode], icons[mode], 0 );
+    awl_osd_text( o, texts[mode], icons[mode], 0 );
 }

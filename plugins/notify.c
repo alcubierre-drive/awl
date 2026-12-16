@@ -831,20 +831,29 @@ static void note_hide( note_t* n ) {
  * other from the corner, as many as its window area has room for: the
  * last one that fits cut to the room left (the body's lines; "…"), the
  * rest hidden behind "+k more", which always fits. Those not showable
- * don't count. An open menu covers them (awl_popup.c). */
+ * don't count, nor do OSDs, which show at :c:member:`osd.at
+ * <awl_plugin_config_t.osd.at>` instead. An open menu covers them
+ * (awl_popup.c). */
 static void restack( awl_notify_t* ns ) {
     Monitor* m = awl_host->monitor_selected( awl_host->srv );
     const int down = downward( CFG->at ), max = CFG->max_shown > 0 ? CFG->max_shown : MAX_OPEN;
-    int off = 0, shown = 0, full = 0, base = 0, more_h = -1, x, y, w, h, rx = 0, ry = 0, rw = 0, rh = 0;
+    const int osd_at = ns->p->plugin_config.osd.at, osd_down = downward( osd_at );
+    int osd_off = 0, off = 0, shown = 0, full = 0, base = 0, more_h = -1, x, y, w, h, rx = 0, ry = 0, rw = 0, rh = 0;
     int ready = 0, seen = 0;
     const int dnd = awl_notify_dnd();
     ns->restacking = 1;
     if (m && ns->n) awl_host->window_room( awl_host->srv, ns->v[0]->win, m, &rx, &ry, &rw, &rh );
-    for (int i = 0; i < ns->n; i++) ready += showable( ns->v[i], dnd );
+    for (int i = 0; i < ns->n; i++) ready += showable( ns->v[i], dnd ) && !(ns->v[i]->flags & AWL_NOTIF_OSD);
     for (int i = 0; i < ns->n; i++) {
         note_t* n = ns->v[i];
-        if (!showable( n, dnd )) {
+        if (!showable( n, dnd ) || (!m && (n->flags & AWL_NOTIF_OSD))) {
             note_hide( n );
+            continue;
+        }
+        if (n->flags & AWL_NOTIF_OSD) {
+            awl_host->window_show_at( awl_host->srv, n->win, m, osd_at, ns->p->plugin_config.osd.dx,
+                    ns->p->plugin_config.osd.dy + (osd_down ? osd_off : -osd_off) );
+            if (awl_host->window_box( awl_host->srv, n->win, &x, &y, &w, &h )) osd_off += h + CFG->gap;
             continue;
         }
         seen++;

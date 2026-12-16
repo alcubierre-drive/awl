@@ -63,7 +63,7 @@ static void AWL_ACTION( movie_mode )( awl_server_t* srv, const Arg* arg ) {
         awl_host->actions->toggle_idle_inhibit(srv, &(Arg){.i=prev.idle});
     }
     prev.on = !prev.on;
-    awl_osd_text(p->osd, "osd-movie-mode", prev.on ? "Movie mode on" : "Movie mode off",
+    awl_osd_text(p->osd, prev.on ? "Movie mode on" : "Movie mode off",
                  "video-x-generic-symbolic;video-x-generic", !prev.on);
 }
 

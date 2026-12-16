@@ -279,10 +279,12 @@ void awl_window_place_at( int mon_x, int mon_w, int area_y, int area_h, int lw, 
     const int mx = awl_window_margin( margin, mon_w ), my = awl_window_margin( margin, area_h );
     int px, py;
     switch (at) {
+    case AWL_WINDOW_AT_LEFT:
     case AWL_WINDOW_AT_TOP_LEFT:
     case AWL_WINDOW_AT_BOTTOM_LEFT:
         px = mx;
         break;
+    case AWL_WINDOW_AT_RIGHT:
     case AWL_WINDOW_AT_TOP_RIGHT:
     case AWL_WINDOW_AT_BOTTOM_RIGHT:
         px = mon_w - mx - lw;
@@ -293,8 +295,11 @@ void awl_window_place_at( int mon_x, int mon_w, int area_y, int area_h, int lw, 
     }
     switch (at) {
     case AWL_WINDOW_AT_CENTER:
+    case AWL_WINDOW_AT_LEFT:
+    case AWL_WINDOW_AT_RIGHT:
         py = (area_h - lh) / 2;
         break;
+    case AWL_WINDOW_AT_BOTTOM:
     case AWL_WINDOW_AT_BOTTOM_LEFT:
     case AWL_WINDOW_AT_BOTTOM_RIGHT:
         py = area_h - my - lh;

@@ -262,7 +262,7 @@ the same way, through the backlight-tooler daemon's ``Adjust()`` and its
      P-->>M: awl_host->redraw_request(srv)
      M->>M: redraw_fire(): awl_plugins_redraw()
      M->>M: awl_osd_redraw(): within 1.5 s of the ask,<br/>the state differs from shown
-     M->>M: awl_notify_send(): tag "osd-volume",<br/>AWL_NOTIF_OSD, replaces the last one
+     M->>M: awl_notify_send(): tag "osd",<br/>AWL_NOTIF_OSD, replaces the last one
      M->>M: notifications_changed(): the window
      M->>M: draw_bars(): the widget's new number
      Note over M: no change within 150 ms (at the cap, say):<br/>the quiet timer sends the state as it is
