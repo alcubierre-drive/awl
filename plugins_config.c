@@ -295,6 +295,8 @@ static const char *const fterm_cmd[] = { "kitty", "--os-window-tag", "floating",
 static const char *const launcher_terminal[] = { "kitty", NULL };
 static const char *const hyprcopy[] = { "hyprcopy", NULL };
 static const char *const wdisplays[] = { "wdisplays", NULL };
+static const char *const flightmode[] = { "sh", "-c",
+    "if rfkill -n -o SOFT | grep -qw unblocked; then rfkill block all; else rfkill unblock all; fi", NULL };
 static const char *const btrfs_snap_cpp_ask[] = { "btrfs-snap-cpp", "ask", NULL };
 
 /* started with awl (only at its start), terminated when it exits;
@@ -311,8 +313,8 @@ static const char* const autostart[][8] = {
 static const Key keys[] = {
     /* Note that Shift changes certain key codes: c -> C, 2 -> at, etc. */
     /* modifier                  key                function                        argument */
-    { MODKEY,                    XKB_KEY_p,         AWL_ACTION(launcher),           {.i = AWL_LAUNCHER_APPS | AWL_LAUNCHER_BAR} },
-    { MODKEY,                    XKB_KEY_r,         AWL_ACTION(launcher),           {.i = AWL_LAUNCHER_RUN | AWL_LAUNCHER_BAR} },
+    { MODKEY,                    XKB_KEY_p,         AWL_ACTION(launcher),           {.i = AWL_LAUNCHER_APPS|AWL_LAUNCHER_BAR} },
+    { MODKEY,                    XKB_KEY_r,         AWL_ACTION(launcher),           {.i = AWL_LAUNCHER_RUN|AWL_LAUNCHER_BAR} },
     { MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_P,         AWL_ACTION(notifyconfig),       {0} },
     { MODKEY,                    XKB_KEY_Return,    AWL_ACTION(spawn),              {.v = term_cmd} },
     { MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_Return,    AWL_ACTION(spawn),              {.v = fterm_cmd} },
@@ -356,8 +358,11 @@ static const Key keys[] = {
     { 0, XKB_KEY_XF86AudioMute,                     AWL_ACTION(volumemute),         {0} },
     { 0, XKB_KEY_XF86AudioMicMute,                  AWL_ACTION(micmute),            {0} },
     { MODKEY,                    XKB_KEY_F1,        AWL_ACTION(speakermute),        {0} },
-    { 0,                         XKB_KEY_Print,     AWL_ACTION(screenshot),         {.i=AWL_SCREENSHOT_SELECT} },
-    { WLR_MODIFIER_SHIFT,        XKB_KEY_Print,     AWL_ACTION(screenshot),         {.i=AWL_SCREENSHOT_WINDOW} },
+    { 0,                         XKB_KEY_Print,     AWL_ACTION(screenshot),         {.i=AWL_SCREENSHOT_MONITOR} },
+    { WLR_MODIFIER_SHIFT,        XKB_KEY_Print,     AWL_ACTION(screenshot),         {.i=AWL_SCREENSHOT_ALL} },
+    { 0,           XKB_KEY_XF86SelectiveScreenshot, AWL_ACTION(screenshot),         {.i=AWL_SCREENSHOT_SELECT} },
+    { 0,                     XKB_KEY_XF86Favorites, AWL_ACTION(launcher),           {.i=AWL_LAUNCHER_APPS|AWL_LAUNCHER_LIST} },
+    { 0,                     XKB_KEY_XF86LinkPhone, AWL_ACTION(spawn),              {.v=flightmode} }, // TODO
     { MODKEY,                    XKB_KEY_d,         AWL_ACTION(spawn),              {.v=wdisplays} },
     { 0, XKB_KEY_XF86Display,                       AWL_ACTION(spawn),              {.v=wdisplays} },
     { MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_A,         AWL_ACTION(spawn),              {.v=btrfs_snap_cpp_ask} },
@@ -492,6 +497,9 @@ static void configure( awl_config_t *c, awl_plugin_config_t *p ) {
     p->notify.bell_icon = "notifications-symbolic;preferences-system-notifications-symbolic";
     p->notify.bell_icon_dnd = "notifications-disabled-symbolic";
     c->notifications.activate_urgent = 1;
+
+    /** OSD offset from the bottom */
+    p->osd.dy = -40;
 
     /* the popups */
     c->popup.border_width   = c->border_px;

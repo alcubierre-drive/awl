@@ -80,13 +80,16 @@ static void awl_plugin_start( awl_plugin_data_t* p ) {
     if (!p->poller) return;
     p->pulse = pulse_init( poller_api( p->poller ), pc->volume.max, pc->volume.speaker );
     p->backlight = backlight_init( poller_api( p->poller ) );
+    p->pprofile = pprofile_init( poller_api( p->poller ) );
     poller_set_paused( p->poller, p->paused );
     if (poller_start( p->poller )) {
         pulse_free( p->pulse );
         backlight_free( p->backlight );
+        pprofile_free( p->pprofile );
         poller_free( p->poller );
         p->pulse = NULL;
         p->backlight = NULL;
+        p->pprofile = NULL;
         p->poller = NULL;
     }
 }
@@ -115,13 +118,14 @@ static int awl_plugin_stop( awl_plugin_data_t* p ) {
     int stuck = awl_tray_stop( p );
     if (poller_stop(p->poller)) {
         awl_wrn_printf( "plugins: the poller thread is stuck, leaking what it uses\n" );
-        /* its loop still holds pulse, backlight and ip's nm, and it polls
-         * stats, temp, bat, date and ip: all leaked with the library, which
+        /* its loop still holds pulse, backlight, profile and ip's nm, and it
+         * polls stats, temp, bat, date and ip: all leaked with the library, which
          * stays mapped. Nothing here reads p itself. */
         return 1;
     }
     pulse_free(p->pulse);
     backlight_free(p->backlight);
+    pprofile_free(p->pprofile);
     poller_free(p->poller);
     ip_free(p->ip);
     stats_free(p->stats);

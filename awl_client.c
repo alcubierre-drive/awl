@@ -101,7 +101,7 @@ static void apply_rules( awl_server_t *srv, Client *c ) {
 
     const char *appid = client_get_appid(c);
     const char *title = client_get_title(c);
-    awl_log_printf( "SPAWN APPID '%s' @TITLE '%s' (TAG '%s')\n", appid, title, c->xdg_tag );
+    awl_log_printf( "apply_rules: .id=\"%s\" .title=\"%s\" .tag=\"%s\"\n", appid, title, c->xdg_tag );
     struct wlr_box rbox = {0};
 
     for (const Rule *r = srv->cfg->rules.v; r < srv->cfg->rules.v + srv->cfg->rules.n; r++) {

@@ -1,26 +1,33 @@
 #pragma once
 
 /**
- * The notification a volume or brightness change brings
- * (:c:member:`awl_plugin_config_t.osd`): the new value as a bar beside an icon, no
- * text, replaced in place while the changes go on. The wallpaper's and the
- * desktop files' are further below; all of them are one notification, a
- * new one replacing the last, at :c:member:`osd.at <awl_plugin_config_t.osd.at>`. Main thread.
+ * awl's on-screen displays (:c:member:`awl_plugin_config_t.osd`): the volume,
+ * the brightness, the wallpaper, do-not-disturb, the idle mode, the platform
+ * profile and any text. All of them are one notification, a new one replacing
+ * the last, at :c:member:`osd.at <awl_plugin_config_t.osd.at>`; it stays
+ * :c:member:`osd.timeout <awl_plugin_config_t.osd.timeout>` after the last.
+ * Main thread.
  *
- * The daemons answer on their own threads, which wake awl for a redraw
+ * The volume and the brightness show as a bar beside an icon. The daemons
+ * answer on their own threads, which wake awl for a redraw
  * (:c:func:`awl_osd_redraw`): for a while after a change is asked for, what the
- * value changes to goes out then, and if it doesn't change (at its limit,
- * say) it goes out as it is after a moment. The brightness doesn't wait:
- * its daemon can be slow, so the value an ask should come to goes out at
- * once, and is corrected when all asks are answered. A change that wasn't
- * asked for goes out by its cause, with it as the summary and the bar in
- * :c:member:`colors.osd_unasked <awl_plugin_colors_t.osd_unasked>`: the daemon's automatic brightness, an ``Update()``
- * or another client's ``Adjust()`` (the daemon's ``LastSource``), another
- * output or port; not a mixer's change, nor a (re)connection's. The
- * daemon's automatic brightness switching off brings the brightness as it
- * stays, the bar in :c:member:`colors.bad <awl_plugin_colors_t.bad>`.
- * :c:enumerator:`AWL_NOTIF_OSD`: through do-not-disturb, not in the history, the menu or
- * the bar widget's counts.
+ * value changes to goes out then, and if it doesn't change (at its limit, say)
+ * it goes out as it is after a moment. The brightness doesn't wait: its daemon
+ * can be slow, so the value an ask should come to goes out at once, and is
+ * corrected when all asks are answered. A change that wasn't asked for goes out
+ * by its cause, with it as the summary and the bar in
+ * :c:member:`colors.osd_unasked <awl_plugin_colors_t.osd_unasked>`: the
+ * daemon's automatic brightness, an ``Update()`` or another client's
+ * ``Adjust()`` (the daemon's ``LastSource``), another output or port; not a
+ * mixer's change, nor a (re)connection's. The daemon's automatic brightness
+ * switching off brings the brightness as it stays, the bar in
+ * :c:member:`colors.bad <awl_plugin_colors_t.bad>`.
+ * :c:enumerator:`AWL_NOTIF_OSD`: through do-not-disturb, not in the history,
+ * the menu or the bar widget's counts.
+ *
+ * Another thread never calls in here: it keeps its state in an atomic and
+ * requests a redraw, and :c:func:`awl_osd_redraw` sends what changed, as for
+ * the platform profile (plugins/pprofile.h).
  */
 
 #include "awl_host.h"
@@ -51,11 +58,11 @@ void awl_osd_brightness_hush( awl_osd_t* o );
  * by its cause */
 void awl_osd_redraw( awl_osd_t* o );
 
-/* The wallpaper, the desktop files and do-not-disturb: no watch, their changes are events.
- * Each has one notification (by tag), replaced in place. */
+/* The others: no watch, their changes are events. */
 
 /** the wallpaper's now: "i/N · mode" (the timer's mode, "(off)" without a
- * timer) above its position in the folder as a bar, :c:member:`osd.wallpaper_icon <awl_plugin_config_t.osd.wallpaper_icon>`
+ * timer) above its position in the folder as a bar,
+ * :c:member:`osd.wallpaper_icon <awl_plugin_config_t.osd.wallpaper_icon>`
  * beside it; the mode alone while a change is under way */
 void awl_osd_wallpaper( awl_osd_t* o );
 /** a wallpaper change was just asked for: :c:func:`awl_osd_wallpaper` follows once
@@ -67,8 +74,6 @@ void awl_osd_wallpaper_taken( awl_osd_t* o );
 /** text alone, centered, icon beside it (NULL, "": none; if dim and
  * symbolic, in :c:member:`colors.popup_dim <awl_colors_t.popup_dim>`) */
 void awl_osd_text( awl_osd_t* o, const char* text, const char* icon, int dim );
-/** the desktop files' text alone, centered, :c:member:`osd.desktop_icon <awl_plugin_config_t.osd.desktop_icon>` beside it */
-void awl_osd_desktop( awl_osd_t* o, const char* text );
 /** do-not-disturb was turned on or off (:c:func:`awl_notify_set_dnd`): "Do not
  * disturb" or "Notifications enabled" alone, centered, notify's bell_icon_dnd
  * or bell_icon beside it. It shows through do-not-disturb, as every OSD. */

@@ -398,10 +398,11 @@ void awl_desktop_draw( awl_desktop_panel_t* dp, pixman_image_t* pix, struct fcft
 /* what a toggle changed, from show/hidden before it to now (a click
  * changes one of them) */
 static void notify_toggle( awl_desktop_panel_t* dp, int show, int hidden ) {
+    const char* icon = dp->p->plugin_config.osd.desktop_icon;
     if (show != dp->show)
-        awl_osd_desktop( dp->p->osd, dp->show ? "Desktop files shown" : "Desktop files hidden" );
+        awl_osd_text( dp->p->osd, dp->show ? "Desktop files shown" : "Desktop files hidden", icon, 0 );
     else if (hidden != dp->hidden)
-        awl_osd_desktop( dp->p->osd, dp->hidden ? "Hidden files shown" : "Hidden files not shown" );
+        awl_osd_text( dp->p->osd, dp->hidden ? "Hidden files shown" : "Hidden files not shown", icon, 0 );
 }
 
 int awl_desktop_click( awl_desktop_panel_t* dp, int button, uint32_t mods ) {

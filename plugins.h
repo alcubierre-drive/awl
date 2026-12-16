@@ -11,6 +11,7 @@
 #include "plugins/temp.h"
 #include "plugins/bat.h"
 #include "plugins/backlight.h"
+#include "plugins/pprofile.h"
 #include "plugins/date.h"
 #include "plugins/pulsetest.h"
 #include "plugins/poller.h"
@@ -267,16 +268,17 @@ typedef struct awl_plugin_config_t {
          * found: the glyph (🔔, 🔕). */
         const char* bell_icon, * bell_icon_dnd;
     } notify;
-    /** the notification a volume or brightness change brings
-     * (plugins/osd.h), and the wallpaper's and the desktop files'
-     * (wallpaper_icon, desktop_icon), do-not-disturb's (notify's bell
-     * icons) and the idle mode's (idle_icons): the new value as a bar beside an icon, no text,
-     * replaced in place while the changes go on; in colors.notify_low_*,
-     * the bar in :c:member:`colors.osd_progress <awl_plugin_colors_t.osd_progress>`, or for a change awl didn't ask for
-     * in :c:member:`colors.osd_unasked <awl_plugin_colors_t.osd_unasked>` with its cause as the summary; above 100%
-     * the volume's bar stays full and fills again over it in colors.bad */
+    /** the on-screen displays (plugins/osd.h): the volume's and the
+     * brightness's, the wallpaper's and the desktop files' (wallpaper_icon,
+     * desktop_icon), do-not-disturb's (notify's bell icons), the idle
+     * mode's (idle_icons) and any text; in colors.notify_low_*, a bar in
+     * :c:member:`colors.osd_progress <awl_plugin_colors_t.osd_progress>`, or
+     * for a change awl didn't ask for in :c:member:`colors.osd_unasked
+     * <awl_plugin_colors_t.osd_unasked>` with its cause as the summary;
+     * above 100% the volume's bar stays full and fills again over it in
+     * colors.bad */
     struct {
-        /** ms it stays after the last change */
+        /** ms it stays after the last OSD */
         int timeout;
         /** where it shows, an AWL_WINDOW_AT_* (awl.h) but a strip, moved by
          * dx, dy; apart from notify's stack, which it doesn't move. All of
@@ -349,6 +351,8 @@ typedef struct awl_plugin_data_t {
     awl_date_t* date;
     pulse_test_t* pulse;
     awl_backlight_t* backlight;
+    /** the platform profile's uevents (plugins/pprofile.h) */
+    awl_pprofile_t* pprofile;
     awl_poller_t* poller;
     /** the tray's host */
     awl_sni_t* sni;

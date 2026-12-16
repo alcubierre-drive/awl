@@ -54,6 +54,8 @@ struct awl_osd {
     /** ms: until then the brightness goes out only as asked for
      * (:c:func:`awl_osd_brightness_hush`) */
     long long hushed;
+    /** the platform profile last shown (:c:func:`pprofile_get`) */
+    int pprofile;
 };
 
 /** k's value and what goes with it in one number; -1 not known */
@@ -88,9 +90,6 @@ static long long brightness_looks( long long s ) {
     return percent( b ) * 4 + brightness_level( b );
 }
 
-/** k's notification for state s (known); label: NULL for an answer to our
- * asks, else the summary of a change we didn't ask for, which also gets
- * the bar in :c:member:`colors.osd_unasked <awl_plugin_colors_t.osd_unasked>` */
 /** what all of them share: low, an OSD, the osd config's size, no frame;
  * the bar (if any) in :c:member:`colors.osd_progress <awl_plugin_colors_t.osd_progress>` */
 static awl_notif_send_t base( const awl_osd_t* o ) {
@@ -109,6 +108,9 @@ static awl_notif_send_t base( const awl_osd_t* o ) {
     return n;
 }
 
+/** k's notification for state s (known); label: NULL for an answer to our
+ * asks, else the summary of a change we didn't ask for, which also gets
+ * the bar in :c:member:`colors.osd_unasked <awl_plugin_colors_t.osd_unasked>` */
 static awl_notif_send_t notif( const awl_osd_t* o, kind_t k, long long s, const char* label ) {
     const awl_plugin_config_t* pc = &o->p->plugin_config;
     awl_notif_send_t n = base( o );
@@ -245,6 +247,11 @@ void awl_osd_redraw( awl_osd_t* o ) {
         awl_notify_send( &n );
     }
     o->automatic = automatic;
+    const char *name, *icon;
+    const int pp = pprofile_get( o->p->pprofile, &name, &icon );
+    if (pp != o->pprofile && pp >= 0)
+        awl_osd_text( o, name, icon, 0 );
+    o->pprofile = pp;
 }
 
 /** no change came in QUIET_MS: what is asked for goes out as it is (at its
@@ -308,6 +315,8 @@ awl_osd_t* awl_osd_start( awl_plugin_data_t* p ) {
     o->p = p;
     o->guess = -1;
     for (int k = 0; k < OSD_N; k++) o->w[k].seen = -1;
+    const char *name, *icon;
+    o->pprofile = pprofile_get( p->pprofile, &name, &icon );
     o->timer = awl_host->timer_add( awl_host->srv, quiet, o );
     return o;
 }
@@ -318,7 +327,7 @@ void awl_osd_stop( awl_osd_t* o ) {
     free( o );
 }
 
-/* ---- the wallpaper and the desktop files ---- */
+/* ---- the others ---- */
 
 void awl_osd_wallpaper( awl_osd_t* o ) {
     if (!o) return;
@@ -365,11 +374,6 @@ void awl_osd_text( awl_osd_t* o, const char* text, const char* icon, int dim ) {
     n.summary = text;
     n.image = icon && *icon ? icon : NULL;
     awl_notify_send( &n );
-}
-
-void awl_osd_desktop( awl_osd_t* o, const char* text ) {
-    if (!o) return;
-    awl_osd_text( o, text, CFG->desktop_icon, 0 );
 }
 
 void awl_osd_dnd( awl_osd_t* o, int on ) {

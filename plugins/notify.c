@@ -283,7 +283,7 @@ static int title_lay( note_t* n ) {
  * none); returns the content's height, -1 when out of memory */
 static int stack( note_t* n, struct fcft_font* font, int lines ) {
     const awl_notify_t* ns = n->ns;
-    const int osd = (n->flags & AWL_NOTIF_OSD) && !n->nactions;
+    const int osd = n->flags & AWL_NOTIF_OSD;
     int gap = px( n, 6 );
     n->bar_h = 0;
     if (n->value >= 0) {
@@ -442,7 +442,7 @@ static void paint_title( note_t* n, pixman_image_t* pix, int x0, int y0, uint32_
     const int baseline = y0 + n->sum_y + n->sum_asc;
     x0 += n->text_x;
     /* an OSD's text alone: centered */
-    if ((n->flags & AWL_NOTIF_OSD) && !n->app && n->value < 0 && !n->body.len && !n->nactions)
+    if ((n->flags & AWL_NOTIF_OSD) && n->value < 0 && !n->body.len)
         dx = (n->text_w - sum_w) / 2;
     if (has_sum) paint_line( n, pix, &n->title, &n->title.lines[0], x0, dx, baseline, fg );
     const int ax = dx + sum_w + sep, left = n->text_w - ax;
@@ -837,8 +837,7 @@ static void note_hide( note_t* n ) {
 static void restack( awl_notify_t* ns ) {
     Monitor* m = awl_host->monitor_selected( awl_host->srv );
     const int down = downward( CFG->at ), max = CFG->max_shown > 0 ? CFG->max_shown : MAX_OPEN;
-    const int osd_at = ns->p->plugin_config.osd.at, osd_down = downward( osd_at );
-    int osd_off = 0, off = 0, shown = 0, full = 0, base = 0, more_h = -1, x, y, w, h, rx = 0, ry = 0, rw = 0, rh = 0;
+    int off = 0, shown = 0, full = 0, base = 0, more_h = -1, x, y, w, h, rx = 0, ry = 0, rw = 0, rh = 0;
     int ready = 0, seen = 0;
     const int dnd = awl_notify_dnd();
     ns->restacking = 1;
@@ -851,9 +850,8 @@ static void restack( awl_notify_t* ns ) {
             continue;
         }
         if (n->flags & AWL_NOTIF_OSD) {
-            awl_host->window_show_at( awl_host->srv, n->win, m, osd_at, ns->p->plugin_config.osd.dx,
-                    ns->p->plugin_config.osd.dy + (osd_down ? osd_off : -osd_off) );
-            if (awl_host->window_box( awl_host->srv, n->win, &x, &y, &w, &h )) osd_off += h + CFG->gap;
+            awl_host->window_show_at( awl_host->srv, n->win, m, ns->p->plugin_config.osd.at,
+                    ns->p->plugin_config.osd.dx, ns->p->plugin_config.osd.dy );
             continue;
         }
         seen++;
