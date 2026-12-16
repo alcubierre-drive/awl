@@ -65,19 +65,19 @@ typedef struct awl_window_layout_t {
  * in an ellipsis row, a wider image cuts its last column. Returns whether
  * there is anything to show (not if not even one row fits). */
 int awl_window_layout( awl_window_layout_t* L, const char* text, const awl_window_style_t* style,
-                       struct fcft_font* font, float scale, int max_w, int max_h );
+        struct fcft_font* font, float scale, int max_w, int max_h );
 
 /** Paints text as laid out in L into data (L->width x L->height, ARGB8888,
  * premultiplied): the frame, row highlight_row (-1: none) in
  * :c:member:`style->highlight <awl_window_style_t.highlight>`, then the text in font, in style->fg. */
 void awl_window_paint( const awl_window_layout_t* L, const char* text, const awl_window_style_t* style,
-                       struct fcft_font* font, int highlight_row, uint32_t* data, int32_t stride );
+        struct fcft_font* font, int highlight_row, uint32_t* data, int32_t stride );
 
 /** Lays out a painted window (:c:type:`awl_window_painter_t`): its frame around
  * content_w x content_h pixels at scale, the content at :c:member:`L->x0 <awl_window_layout_t.x0>`, :c:member:`L->y0 <awl_window_layout_t.y0>`; no
  * cells. Returns whether there is anything to show. */
-int awl_window_layout_frame( awl_window_layout_t* L, const awl_window_style_t* style, float scale, int content_w,
-                             int content_h );
+int awl_window_layout_frame( awl_window_layout_t* L, const awl_window_style_t* style,
+        float scale, int content_w, int content_h );
 
 /** the border's width plus the padding at scale, physical pixels: how far
  * the content is from each edge of the image */
@@ -85,8 +85,8 @@ int awl_window_inset( const awl_window_style_t* style, float scale );
 
 /** Paints only L's frame (background and border) into data, as
  * :c:func:`awl_window_paint` does before the text. */
-void awl_window_paint_frame( const awl_window_layout_t* L, const awl_window_style_t* style, uint32_t* data,
-                             int32_t stride );
+void awl_window_paint_frame( const awl_window_layout_t* L, const awl_window_style_t* style,
+        uint32_t* data, int32_t stride );
 
 /** The cell at px, py (pixels from the image's top left) into ``*row`` and ``*col``:
  * the gap after a row or column counts to it, the ellipsis row is row
@@ -110,8 +110,8 @@ int awl_window_margin( int margin, int extent );
  * from the monitor's sides and the area's edge. Less of the margin where
  * the window would not fit with it, none where it does not fit at all: then
  * at the monitor's left edge, the area's top or bottom edge. */
-void awl_window_place( int mon_x, int mon_w, int area_y, int area_h, int lw, int lh, int center_x, int top, int margin,
-                       int* x, int* y );
+void awl_window_place( int mon_x, int mon_w, int area_y, int area_h, int lw, int lh,
+        int center_x, int top, int margin, int* x, int* y );
 
 /** Where a lw x lh window (logical pixels) goes beside the box ax, ay, aw
  * wide (layout coordinates; a submenu's beside the menu, at the row that
@@ -120,13 +120,13 @@ void awl_window_place( int mon_x, int mon_w, int area_y, int area_h, int lw, int
  * side, else on the other side if it fits there, else on the side with more
  * room, as far from the box as the monitor allows. Its top at ay, but
  * within the window area area_y, area_h as for :c:func:`awl_window_place`. */
-void awl_window_place_beside( int mon_x, int mon_w, int area_y, int area_h, int lw, int lh, int ax, int ay, int aw,
-                              int left, int margin, int* x, int* y );
+void awl_window_place_beside( int mon_x, int mon_w, int area_y, int area_h, int lw, int lh,
+        int ax, int ay, int aw, int left, int margin, int* x, int* y );
 
 /** Where a lw x lh window (logical pixels) goes at spot at (an
  * AWL_WINDOW_AT_*) of the window area: the monitor at mon_x, mon_w across,
  * area_y, area_h down (layout coordinates), :c:func:`awl_window_margin` of margin
  * away from the edges it is at, then moved by dx, dy, but kept within the
  * monitor and the area (at its top left where it doesn't fit). */
-void awl_window_place_at( int mon_x, int mon_w, int area_y, int area_h, int lw, int lh, int at, int dx, int dy,
-                          int margin, int* x, int* y );
+void awl_window_place_at( int mon_x, int mon_w, int area_y, int area_h, int lw, int lh,
+        int at, int dx, int dy, int margin, int* x, int* y );

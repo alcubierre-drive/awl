@@ -83,7 +83,7 @@ void arrange_layers( awl_server_t *srv, Monitor *m ) {
 }
 
 void layer_focus( awl_server_t *srv, LayerSurface *l ) {
-    focus_client(srv, NULL, 0);
+    client_focus(srv, NULL, 0);
     client_notify_enter(srv, l->layer_surface->surface, wlr_seat_get_keyboard(srv->seat));
 }
 
@@ -182,6 +182,6 @@ static void unmap_layer_surface_notify( struct wl_listener *listener, void *data
     if (l->layer_surface->output && (l->mon = l->layer_surface->output->data))
         arrange_layers(srv, l->mon);
     if (l->layer_surface->surface == srv->seat->keyboard_state.focused_surface)
-        focus_client(srv, focus_top(srv, srv->out.sel_mon), 1);
+        client_focus(srv, focus_top(srv, srv->out.sel_mon), 1);
     motion_notify(srv, 0, NULL, 0, 0, 0, 0);
 }

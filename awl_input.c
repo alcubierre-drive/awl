@@ -160,7 +160,7 @@ void set_idle_mode( awl_server_t *srv, int mode ) {
     bars_dirty(srv);
 }
 
-awl_idle_mode_t idle_mode_get( awl_server_t *srv ) {
+awl_idle_mode_t get_idle_mode( awl_server_t *srv ) {
     return srv->input->idle_mode;
 }
 

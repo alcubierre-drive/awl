@@ -8,6 +8,8 @@
  * clicked (awl_layer.c). Main thread only.
  */
 
+// TODO why are these functions called the way they are?!
+
 #include "awl_server.h"
 
 /** the layer shell's new surfaces */

@@ -32,16 +32,16 @@
 #ifndef AWL_MAX_MONS
 #define AWL_MAX_MONS 8
 #endif
-/** maximum radius a client's scene can carry via :c:func:`set_radius` */
+/** maximum radius a client's scene can carry via :c:func:`change_radius_aa` */
 #ifndef AWL_MAX_RADIUS
 #define AWL_MAX_RADIUS 512
 #endif
-/** the widest :c:func:`set_border_width` makes a border (build with
+/** the widest :c:func:`client_set_border_width` makes a border (build with
  * ``-Dc_args=-DAWL_MAX_BORDER_WIDTH=n`` for another) */
 #ifndef AWL_MAX_BORDER_WIDTH
 #define AWL_MAX_BORDER_WIDTH 512
 #endif
-/** the most masters :c:func:`mon_set_master_count` sets (build with
+/** the most masters :c:func:`change_master_count_aa` sets (build with
  * ``-Dc_args=-DAWL_MAX_MASTER_COUNT=n`` for another) */
 #ifndef AWL_MAX_MASTER_COUNT
 #define AWL_MAX_MASTER_COUNT 32
@@ -96,7 +96,7 @@ typedef struct {
     /** the border clock may be showing somewhere: it was on at the last
      * :c:func:`border_clock`, which has nothing to hide while it stays off */
     bool clock_on:1;
-    /** :c:func:`set_border_clock_mode` set :c:member:`~awl_clients_t.clock_mode`, which then
+    /** :c:func:`border_clock_mode_aa` set :c:member:`~awl_clients_t.clock_mode`, which then
      * counts instead of the config's, until a config reload */
     bool clock_mode_set:1;
 } awl_clients_t;
@@ -196,6 +196,7 @@ typedef struct awl_server_t {
     struct wlr_cursor_shape_manager_v1 *cursor_shape_mgr;
     struct wlr_output_power_manager_v1 *power_mgr;
     struct wlr_session_lock_manager_v1 *session_lock_mgr;
+    // TODO the XWAYLAND define is too scattered
 #ifdef XWAYLAND
     /** NULL if it couldn't be set up */
     struct wlr_xwayland *xwayland;

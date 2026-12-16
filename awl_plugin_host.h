@@ -18,6 +18,9 @@ typedef struct awl_process_t awl_process_t;
 #include "awl_bar_type.h"
 #include "awl_dict_type.h"
 
+// TODO shouldnt load and reload be merged into the same function?! What's the
+// idea beind the config dict arg?!
+
 /** Loads the library and starts the plugins. cfg becomes :c:member:`awl_host_t.cfg`'s
  * dictionary; it stays awl's and must outlive :c:func:`awl_plugins_unload`. Returns
  * 0 on success; on failure awl runs on with empty bars until a reload

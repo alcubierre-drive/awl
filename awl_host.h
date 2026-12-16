@@ -352,7 +352,7 @@ typedef struct awl_host_t {
     const awl_actions_t* actions;
     /** what the config's layouts arrange with */
     const awl_arranges_t* arranges;
-    /** :c:func:`focus_client` */
+    /** :c:func:`client_focus` */
     void (*focus_client)( awl_server_t* srv, Client* c, int lift );
     /** :c:func:`client_set_visible`: shows c, or minimizes it, and arranges its
      * monitor */
@@ -365,7 +365,7 @@ typedef struct awl_host_t {
     Monitor* (*monitor_selected)( awl_server_t* srv );
     /** m's output scale (what its popups are drawn at), 1 for NULL */
     float (*monitor_scale)( Monitor* m );
-    /** :c:func:`idle_mode_get`: what decides whether idle comes (the
+    /** :c:func:`get_idle_mode`: what decides whether idle comes (the
      * action toggle_idle_inhibit) */
     awl_idle_mode_t (*idle_mode)( awl_server_t* srv );
 

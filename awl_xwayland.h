@@ -9,9 +9,6 @@
 
 #include "awl_server.h"
 
-#ifdef XWAYLAND
-
 /** sets it up and $DISPLAY to it; awl runs on without it if that fails */
 void xwayland_init( awl_server_t *srv );
 void xwayland_fini( awl_server_t *srv );
-#endif

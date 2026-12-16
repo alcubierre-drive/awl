@@ -14,6 +14,8 @@
 #include <string.h>
 #include <time.h>
 
+// TODO the #ifdef XWAYLAND is scattered way too far.
+
 #define BORDERCLOCK_PI 3.14159265358979323846
 
 static void apply_bounds( Client *c, struct wlr_box *bbox );
@@ -34,7 +36,7 @@ static inline int client_is_float_type( Client *c );
 static inline int client_is_x11( Client *c );
 static inline void client_send_close( Client *c );
 static inline uint32_t client_set_bounds( Client *c, int32_t width, int32_t height );
-static inline void client_set_fullscreen( Client *c, int fullscreen );
+static inline void client_send_fullscreen( Client *c, int fullscreen );
 static inline uint32_t client_set_size( Client *c, uint32_t width, uint32_t height );
 static inline void client_set_tiled( Client *c, uint32_t edges );
 static inline int client_wants_fullscreen( Client *c );
@@ -72,7 +74,7 @@ void scene_buffer_set_opacity( struct wlr_scene_buffer *buffer, int sx, int sy, 
     Client *c = data;
     (void)sx; (void)sy;
     if (!c) return;
-    if (c->radius) {
+    {
         struct wlr_scene_surface *scene_surface = wlr_scene_surface_try_from_buffer(buffer);
         if (scene_surface && scene_surface->surface == client_surface(c))
             wlr_scene_buffer_set_corner_radius(buffer, c->is_fullscreen ? 0 : c->radius);
@@ -134,8 +136,8 @@ static void apply_rules( awl_server_t *srv, Client *c ) {
     }
 
     c->is_floating |= client_is_float_type(c);
-    set_mon(srv, c, mon, new_tags);
-    if (rbox.width) resize(srv, c, rbox, 1);
+    client_set_mon(srv, c, mon, new_tags);
+    if (rbox.width) client_resize(srv, c, rbox, 1);
 }
 
 static void attach_blur( const awl_config_t *cfg, Client *c ) {
@@ -170,7 +172,7 @@ static void commit_notify( struct wl_listener *listener, void *data ) {
         if (c->mon) {
             client_set_scale(client_surface(c), c->mon->wlr_output->scale);
         }
-        set_mon(srv, c, NULL, 0); /* Make sure to reapply rules in map_notify() */
+        client_set_mon(srv, c, NULL, 0); /* Make sure to reapply rules in map_notify() */
 
         wlr_xdg_toplevel_set_wm_capabilities(c->surface.xdg->toplevel,
                 WLR_XDG_TOPLEVEL_WM_CAPABILITIES_FULLSCREEN);
@@ -187,7 +189,7 @@ static void commit_notify( struct wl_listener *listener, void *data ) {
             && g->width > 0 && g->height > 0) {
         const int w = c->geom.width - 2 * (int)c->bw, h = c->geom.height - 2 * (int)c->bw;
         if (c->is_floating || !selected_layout(c->mon)->arrange) {
-            /* floating: its size, which resize() below confirms */
+            /* floating: its size, which client_resize() below confirms */
             c->geom.width = g->width + 2 * (int)c->bw;
             c->geom.height = g->height + 2 * (int)c->bw;
         } else if (g->width == w && g->height == h) {
@@ -201,7 +203,7 @@ static void commit_notify( struct wl_listener *listener, void *data ) {
         }
     }
 
-    resize(srv, c, c->geom, (c->is_floating && !c->is_fullscreen));
+    client_resize(srv, c, c->geom, (c->is_floating && !c->is_fullscreen));
 
     /* mark a pending resize as completed */
     if (c->resize && c->resize <= c->surface.xdg->current.configure_serial)
@@ -373,7 +375,7 @@ void destroy_notify( struct wl_listener *listener, void *data ) {
     free(c);
 }
 
-void focus_client( awl_server_t *srv, Client *c, int lift ) {
+void client_focus( awl_server_t *srv, Client *c, int lift ) {
     struct wlr_surface *old = srv->seat->keyboard_state.focused_surface;
     int old_client_type;
     Client *old_c = NULL;
@@ -467,7 +469,7 @@ void focus_client( awl_server_t *srv, Client *c, int lift ) {
     client_activate_surface(client_surface(c), 1);
 }
 
-void focus_stack_next( awl_server_t *srv, Client *sel, int dir ) {
+void focus_stack_aa( awl_server_t *srv, Client *sel, int dir ) {
     Client *c;
     if (sel->is_fullscreen && !client_has_children(sel))
         return;
@@ -487,10 +489,10 @@ void focus_stack_next( awl_server_t *srv, Client *sel, int dir ) {
         }
     }
     /* If only one client is visible on its monitor, then c == sel */
-    focus_client(srv, c, 1);
+    client_focus(srv, c, 1);
 }
 
-void move_stack_next( awl_server_t *srv, Client *sel, int dir ) {
+void move_stack_aa( awl_server_t *srv, Client *sel, int dir ) {
     Client *c;
 
     if (wl_list_length(&srv->clients.list) <= 1)
@@ -538,10 +540,10 @@ void fullscreen_notify( struct wl_listener *listener, void *data ) {
     Client *c = wl_container_of(listener, c, fullscreen);
     awl_server_t *srv = c->srv;
     (void)data;
-    set_fullscreen(srv, c, client_wants_fullscreen(c));
+    client_set_fullscreen(srv, c, client_wants_fullscreen(c));
 }
 
-void client_kill( awl_server_t *srv, Client *sel, int sig ) {
+void kill_client_aa( awl_server_t *srv, Client *sel, int sig ) {
     pid_t pid = 0;
     if (!sig) {
         client_send_close(sel);
@@ -615,7 +617,7 @@ void map_notify( struct wl_listener *listener, void *data ) {
         wlr_scene_node_set_position(&c->scene->node, c->geom.x, c->geom.y);
         client_set_size(c, c->geom.width, c->geom.height);
         if (client_wants_focus(c)) {
-            focus_client(srv, c, 1);
+            client_focus(srv, c, 1);
             srv->clients.exclusive_focus = c;
         }
         goto unset_fullscreen;
@@ -648,7 +650,7 @@ void map_notify( struct wl_listener *listener, void *data ) {
      * If there is no parent, apply rules */
     if ((p = client_get_parent(c))) {
         c->is_floating = 1;
-        set_mon(srv, c, p->mon, p->tags);
+        client_set_mon(srv, c, p->mon, p->tags);
     } else {
         apply_rules(srv, c);
     }
@@ -658,7 +660,7 @@ unset_fullscreen:
     m = c->mon ? c->mon : xy_to_mon(srv, c->geom.x, c->geom.y);
     wl_list_for_each(w, &srv->clients.list, link) {
         if (w != c && w != p && w->is_fullscreen && m == w->mon && (w->tags & c->tags))
-            set_fullscreen(srv, w, 0);
+            client_set_fullscreen(srv, w, 0);
     }
 }
 
@@ -865,7 +867,7 @@ static void border_clock_mon( awl_server_t *srv, Monitor *m, int show ) {
         wlr_scene_node_raise_to_top(&m->clock[i / 2][i % 2]->node);
 }
 
-void set_border_clock_mode( awl_server_t *srv, int mode ) {
+void border_clock_mode_aa( awl_server_t *srv, int mode ) {
     int cur = srv->clients.clock_mode_set ? srv->clients.clock_mode
             : (int)srv->cfg->border_clock.mode;
     srv->clients.clock_mode = (mode < 0 ? (cur + 1) : mode) % BORDER_CLOCK_COUNT;
@@ -918,7 +920,7 @@ void border_clock( awl_server_t *srv ) {
     wl_event_source_timer_update(srv->clients.clock_timer, (int)MIN(ms, cfg->border_clock.min_update_time_ms));
 }
 
-void resize( awl_server_t *srv, Client *c, struct wlr_box geo, int interact ) {
+void client_resize( awl_server_t *srv, Client *c, struct wlr_box geo, int interact ) {
     struct wlr_box clip;
 
     if (!c->mon || !client_surface(c)->mapped)
@@ -937,12 +939,12 @@ void resize( awl_server_t *srv, Client *c, struct wlr_box geo, int interact ) {
      * border like the content; move it back so it covers the borders too */
     if (c->blur && c->blur->node.parent == c->scene_surface)
         wlr_scene_node_set_position(&c->blur->node, -(int)c->bw, -(int)c->bw);
-    /* resize() runs on every commit, not just actual resizes (e.g. every
+    /* client_resize() runs on every commit, not just actual resizes (e.g. every
      * redrawn frame of a client with c->blur set); only touch the blur
      * node's size when it actually changed, otherwise scenefx redoes its
      * blur-region/damage bookkeeping every single frame for no reason,
      * which is visible as flicker. Compared with the blur's own size, as
-     * callers like maximize() set c->geom before calling resize(). */
+     * callers like maximize() set c->geom before calling client_resize(). */
     if (c->blur && (c->geom.width != c->blur->width || c->geom.height != c->blur->height)) {
         wlr_scene_blur_set_size(c->blur, c->geom.width, c->geom.height);
     }
@@ -971,7 +973,7 @@ void resize( awl_server_t *srv, Client *c, struct wlr_box geo, int interact ) {
     wlr_scene_subsurface_tree_set_clip(&c->scene_surface->node, &clip);
 }
 
-void set_floating( awl_server_t *srv, Client *c, int floating ) {
+void client_set_floating( awl_server_t *srv, Client *c, int floating ) {
     Client *p = client_get_parent(c);
     c->is_floating = floating;
     /* If in floating layout do not change the client's layer */
@@ -984,39 +986,39 @@ void set_floating( awl_server_t *srv, Client *c, int floating ) {
     bars_dirty(srv);
 }
 
-void set_fullscreen( awl_server_t *srv, Client *c, int fullscreen ) {
+void client_set_fullscreen( awl_server_t *srv, Client *c, int fullscreen ) {
     int was_fullscreen = c->is_fullscreen;
     c->is_fullscreen = fullscreen;
     if (!c->mon || !client_surface(c)->mapped)
         return;
-    /* set_mon() calls this unchanged: a rule's width stays until fullscreen
+    /* client_set_mon() calls this unchanged: a rule's width stays until fullscreen
      * is left, which ends at the default */
     if (fullscreen)
         c->bw = 0;
     else if (was_fullscreen)
         c->bw = c->radius ? 0 : srv->cfg->border_px;
-    client_set_fullscreen(c, fullscreen);
+    client_send_fullscreen(c, fullscreen);
     wlr_scene_node_reparent(&c->scene->node, srv->layers[c->is_fullscreen
             ? LyrFS : c->is_floating ? LyrFloat : LyrTile]);
 
     if (fullscreen) {
         c->prev = c->geom;
-        resize(srv, c, c->mon->m, 0);
+        client_resize(srv, c, c->mon->m, 0);
     } else {
         /* restore previous size instead of arrange for floating windows since
          * client positions are set by the user and cannot be recalculated */
-        resize(srv, c, c->prev, 0);
+        client_resize(srv, c, c->prev, 0);
     }
     arrange(srv, c->mon);
     bars_dirty(srv);
 }
 
-void set_opacity( awl_server_t *srv, Client *c, float one_minus_alpha ) {
+void change_opacity_aa( awl_server_t *srv, Client *c, float one_minus_alpha ) {
     c->one_minus_alpha = MIN(MAX(one_minus_alpha, 0.0f), 1.0f);
     if (!c->blur) attach_blur(srv->cfg, c);
 }
 
-void set_mon( awl_server_t *srv, Client *c, Monitor *m, uint32_t new_tags ) {
+void client_set_mon( awl_server_t *srv, Client *c, Monitor *m, uint32_t new_tags ) {
     Monitor *old_mon = c->mon;
 
     if (old_mon == m)
@@ -1029,22 +1031,27 @@ void set_mon( awl_server_t *srv, Client *c, Monitor *m, uint32_t new_tags ) {
         arrange(srv, old_mon);
     if (m) {
         /* Make sure window actually overlaps with the monitor */
-        resize(srv, c, c->geom, 0);
+        client_resize(srv, c, c->geom, 0);
         new_tags &= TAG_MASK(srv->cfg);
         c->tags = new_tags ? new_tags : m->tagset[m->sel_tags]; /* assign tags of target monitor */
-        set_fullscreen(srv, c, c->is_fullscreen); /* This will call arrange(c->mon) */
-        set_floating(srv, c, c->is_floating);
+        client_set_fullscreen(srv, c, c->is_fullscreen); /* This will call arrange(c->mon) */
+        client_set_floating(srv, c, c->is_floating);
     }
-    focus_client(srv, focus_top(srv, srv->out.sel_mon), 1);
+    client_focus(srv, focus_top(srv, srv->out.sel_mon), 1);
 }
 
-void set_radius( awl_server_t *srv, Client *c, unsigned r ) {
-    if (!r) return;
-    c->radius = MAX(r, AWL_MAX_RADIUS);
+void change_radius_aa( awl_server_t *srv, Client *c, unsigned r ) {
+    c->radius = (int)MIN(r, AWL_MAX_RADIUS);
+    if (!c->is_fullscreen)
+        c->bw = c->radius ? 0 : srv->cfg->border_px;
+    if (c->blur) wlr_scene_blur_set_corner_radius(c->blur, c->radius);
+    /* the per-frame loop stops at 0: clear what it last set */
+    if (!c->radius && c->scene_surface)
+        wlr_scene_node_for_each_buffer(&c->scene_surface->node, scene_buffer_set_opacity, c);
     arrange(srv, c->mon);
 }
 
-void set_border_width( awl_server_t *srv, Client *c, int bw ) {
+void client_set_border_width( awl_server_t *srv, Client *c, int bw ) {
     if (c->is_fullscreen || c->radius) return;
     c->bw = MIN(MAX(bw, 0), AWL_MAX_BORDER_WIDTH);
     arrange(srv, c->mon);
@@ -1063,11 +1070,11 @@ void unmap_notify( struct wl_listener *listener, void *data ) {
     if (client_is_unmanaged(c)) {
         if (c == srv->clients.exclusive_focus) {
             srv->clients.exclusive_focus = NULL;
-            focus_client(srv, focus_top(srv, srv->out.sel_mon), 1);
+            client_focus(srv, focus_top(srv, srv->out.sel_mon), 1);
         }
     } else {
         wl_list_remove(&c->link);
-        set_mon(srv, c, NULL, 0);
+        client_set_mon(srv, c, NULL, 0);
         wl_list_remove(&c->focus_link);
     }
 
@@ -1115,7 +1122,7 @@ void urgent( struct wl_listener *listener, void *data ) {
         }
         c->is_visible = 1;
         srv->out.sel_mon = c->mon;
-        focus_client(srv, c, 1);
+        client_focus(srv, c, 1);
         arrange(srv, c->mon);
         bars_dirty(srv);
         return;
@@ -1128,7 +1135,7 @@ void urgent( struct wl_listener *listener, void *data ) {
         client_set_border_color(c, (float[])RGBA(srv->clients.borders[BorderUrg]));
 }
 
-void set_on_top( awl_server_t *srv, Client* c, int on_top ) {
+void toggle_on_top_aa( awl_server_t *srv, Client* c, int on_top ) {
     c->is_on_top = on_top;
     if (!c->mon) return;
     wlr_scene_node_reparent(&c->scene->node, c->is_on_top ? srv->layers[LyrTop] : c->is_floating ? srv->layers[LyrFloat] : srv->layers[LyrTile]);
@@ -1142,9 +1149,9 @@ void client_set_visible( awl_server_t *srv, Client *c, int visible ) {
         arrange(srv, c->mon);
 }
 
-void set_minimized( awl_server_t *srv, Client *c, int minimized ) {
+void client_set_minimized( awl_server_t *srv, Client *c, int minimized ) {
     c->is_visible = !minimized;
-    focus_client(srv, minimized ? focus_top(srv, c->mon) : c, 1);
+    client_focus(srv, minimized ? focus_top(srv, c->mon) : c, 1);
     arrange(srv, c->mon);
     bars_dirty(srv);
 }
@@ -1157,7 +1164,7 @@ Client *hidden_top( awl_server_t *srv, Monitor *m ) {
     return NULL;
 }
 
-void set_maximized( awl_server_t *srv, Client *c, int maximized ) {
+void maximize_aa( awl_server_t *srv, Client *c, int maximized ) {
     c->is_maximized = !!maximized;
     if (c->is_maximized)
         c->geom = c->mon->w;
@@ -1175,7 +1182,7 @@ void clients_configure( awl_server_t *srv ) {
                 continue;
             c->bw = srv->cfg->border_px;
             if (c->mon)
-                resize(srv, c, c->geom, 0);
+                client_resize(srv, c, c->geom, 0);
         }
         srv->clients.applied_border_px = srv->cfg->border_px;
         Monitor *m; FOR_EACH_MON(m, srv)
@@ -1476,7 +1483,7 @@ void client_set_border_color( Client *c, const float color[static 4] ) {
         wlr_scene_rect_set_color(c->border[i], color);
 }
 
-static inline void client_set_fullscreen( Client *c, int fullscreen ) {
+static inline void client_send_fullscreen( Client *c, int fullscreen ) {
 #ifdef XWAYLAND
     if (client_is_x11(c)) {
         wlr_xwayland_surface_set_fullscreen(c->surface.xwayland, fullscreen);

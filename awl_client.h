@@ -8,6 +8,8 @@
  * surfaces (awl_client.c). Main thread only.
  */
 
+// TODO this file still has some naming issues
+
 #include "awl_server.h"
 
 /** whether client C is on monitor M and one of its shown tags */
@@ -36,46 +38,47 @@ void fullscreen_notify( struct wl_listener *listener, void *data );
 void update_title( struct wl_listener *listener, void *data );
 
 /** focuses c (NULL: none) and, if lift, raises it */
-void focus_client( awl_server_t *srv, Client *c, int lift );
+void client_focus( awl_server_t *srv, Client *c, int lift );
 /** shows c, or minimizes it (Client.is_visible), and arranges its monitor */
 void client_set_visible( awl_server_t *srv, Client *c, int visible );
 /** the topmost visible client of m in focus order, NULL if none */
 Client *focus_top( awl_server_t *srv, Monitor *m );
 /** c to geo (layout coordinates, with its border), within the layout's box
  * if interact (the user moves it), else within its monitor's window area */
-void resize( awl_server_t *srv, Client *c, struct wlr_box geo, int interact );
+void client_resize( awl_server_t *srv, Client *c, struct wlr_box geo, int interact );
 /** floats c, or tiles it */
-void set_floating( awl_server_t *srv, Client *c, int floating );
+void client_set_floating( awl_server_t *srv, Client *c, int floating );
 /** makes c fullscreen on its monitor, or gives it back its size */
-void set_fullscreen( awl_server_t *srv, Client *c, int fullscreen );
+void client_set_fullscreen( awl_server_t *srv, Client *c, int fullscreen );
 /** maximizes c to its monitor's window area, or gives it back to the layout */
-void set_maximized( awl_server_t *srv, Client *c, int maximized );
+void maximize_aa( awl_server_t *srv, Client *c, int maximized );
 /** minimizes c and focuses the next one, or shows c again and focuses it;
  * :c:func:`client_set_visible` without the focus */
-void set_minimized( awl_server_t *srv, Client *c, int minimized );
+void client_set_minimized( awl_server_t *srv, Client *c, int minimized );
 /** the topmost minimized client on the shown tags of m, NULL if none */
 Client *hidden_top( awl_server_t *srv, Monitor *m );
 /** puts c above the floating windows, or back */
-void set_on_top( awl_server_t *srv, Client *c, int on_top );
-/** changes the radius of a client, clamped to :c:macro:`AWL_MAX_RADIUS`) */
-void set_radius( awl_server_t *srv, Client *c, unsigned r );
+void toggle_on_top_aa( awl_server_t *srv, Client *c, int on_top );
+/** changes the radius of a client, clamped to :c:macro:`AWL_MAX_RADIUS`; 0 brings the
+ * border back */
+void change_radius_aa( awl_server_t *srv, Client *c, unsigned r );
 /** gives c a border bw wide (clamped to :c:macro:`AWL_MAX_BORDER_WIDTH`),
  * unless it is fullscreen */
-void set_border_width( awl_server_t *srv, Client *c, int bw );
+void client_set_border_width( awl_server_t *srv, Client *c, int bw );
 /** sets the translucency of c, clamped to 0 to 1, and gives it a blur */
-void set_opacity( awl_server_t *srv, Client *c, float one_minus_alpha );
+void change_opacity_aa( awl_server_t *srv, Client *c, float one_minus_alpha );
 /** focuses the next (dir > 0) or previous visible client after sel in
  * tiling order, on its monitor */
-void focus_stack_next( awl_server_t *srv, Client *sel, int dir );
+void focus_stack_aa( awl_server_t *srv, Client *sel, int dir );
 /** moves sel past the next (dir > 0) or previous client on its monitor in
  * tiling order */
-void move_stack_next( awl_server_t *srv, Client *sel, int dir );
+void move_stack_aa( awl_server_t *srv, Client *sel, int dir );
 /** sig 0: asks c to close, which a hung client never answers; else sends sig
  * to its process, whose windows go with it. Without a process of its own:
  * disconnects it, or for X11 has the X server drop its connection. */
-void client_kill( awl_server_t *srv, Client *c, int sig );
+void kill_client_aa( awl_server_t *srv, Client *c, int sig );
 /** c to m (NULL: none), on new_tags (0: m's shown ones) */
-void set_mon( awl_server_t *srv, Client *c, Monitor *m, uint32_t new_tags );
+void client_set_mon( awl_server_t *srv, Client *c, Monitor *m, uint32_t new_tags );
 /** wlr_scene_node_for_each_buffer()'s: data's (a Client's) translucency */
 void scene_buffer_set_opacity( struct wlr_scene_buffer *buffer, int sx, int sy, void *data );
 /** after plugins_config.c changed: border widths and colors, the blur */
@@ -88,7 +91,7 @@ void border_clock( awl_server_t *srv );
 /** sets the border clock's mode, an :c:enum:`awl_border_clock_mode`, or -1
  * the next one (off, the focused window, the screen); until a config reload,
  * which goes back to :c:member:`awl_config_t.border_clock.mode`. */
-void set_border_clock_mode( awl_server_t *srv, int mode );
+void border_clock_mode_aa( awl_server_t *srv, int mode );
 
 /* the helpers that tell xdg-shell and XWayland clients apart that are used
  * outside awl_client.c */

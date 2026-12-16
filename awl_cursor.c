@@ -160,7 +160,7 @@ void button_press( struct wl_listener *listener, void *data ) {
          * demand layer surface that doesn't have it */
         xy_to_node(srv, srv->cursor.wlr->x, srv->cursor.wlr->y, NULL, &c, &l, NULL, NULL);
         if (c && (!client_is_unmanaged(c) || client_wants_focus(c)))
-            focus_client(srv, c, 1);
+            client_focus(srv, c, 1);
         else if (l && !srv->clients.exclusive_focus && l->layer_surface->surface != srv->seat->keyboard_state.focused_surface
                 && l->layer_surface->current.keyboard_interactive == ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_ON_DEMAND)
             layer_focus(srv, l);
@@ -186,7 +186,7 @@ void button_press( struct wl_listener *listener, void *data ) {
             srv->cursor.mode = CurNormal;
             /* Drop the window off on its new monitor */
             srv->out.sel_mon = xy_to_mon(srv, srv->cursor.wlr->x, srv->cursor.wlr->y);
-            set_mon(srv, srv->cursor.grab_client, srv->out.sel_mon, 0);
+            client_set_mon(srv, srv->cursor.grab_client, srv->out.sel_mon, 0);
             srv->cursor.grab_client = NULL;
             /* the cursor image of what is below: set_cursor() ignored the
              * clients' during the grab, and the one under the pointer kept
@@ -254,7 +254,7 @@ static void destroy_drag_icon( struct wl_listener *listener, void *data ) {
     awl_server_t *srv = icon->srv;
     (void)data;
     /* Focus enter isn't sent during drag, so refocus the focused node. */
-    focus_client(srv, focus_top(srv, srv->out.sel_mon), 1);
+    client_focus(srv, focus_top(srv, srv->out.sel_mon), 1);
     motion_notify(srv, 0, NULL, 0, 0, 0, 0);
     wl_list_remove(&icon->destroy.link);
     free(icon);
@@ -360,11 +360,11 @@ void motion_notify( awl_server_t *srv, uint32_t time, struct wlr_input_device *d
     /* If we are currently grabbing the mouse, handle and return */
     if (srv->cursor.mode == CurMove) {
         /* Move the grabbed client to the new position. */
-        resize(srv, srv->cursor.grab_client, (struct wlr_box){.x = (int)round(srv->cursor.wlr->x) - srv->cursor.grab_cx, .y = (int)round(srv->cursor.wlr->y) - srv->cursor.grab_cy,
+        client_resize(srv, srv->cursor.grab_client, (struct wlr_box){.x = (int)round(srv->cursor.wlr->x) - srv->cursor.grab_cx, .y = (int)round(srv->cursor.wlr->y) - srv->cursor.grab_cy,
             .width = srv->cursor.grab_client->geom.width, .height = srv->cursor.grab_client->geom.height}, 1);
         return;
     } else if (srv->cursor.mode == CurResize) {
-        resize(srv, srv->cursor.grab_client, (struct wlr_box){.x = srv->cursor.grab_client->geom.x, .y = srv->cursor.grab_client->geom.y,
+        client_resize(srv, srv->cursor.grab_client, (struct wlr_box){.x = srv->cursor.grab_client->geom.x, .y = srv->cursor.grab_client->geom.y,
             .width = (int)round(srv->cursor.wlr->x) - srv->cursor.grab_client->geom.x, .height = (int)round(srv->cursor.wlr->y) - srv->cursor.grab_client->geom.y}, 1);
         return;
     }
@@ -397,7 +397,7 @@ void motion_relative( struct wl_listener *listener, void *data ) {
             event->unaccel_dx, event->unaccel_dy);
 }
 
-void start_move_resize( awl_server_t *srv, unsigned int mode ) {
+void move_resize_aa( awl_server_t *srv, unsigned int mode ) {
     if (mode != CurMove && mode != CurResize) return;
     if (srv->cursor.mode != CurNormal && srv->cursor.mode != CurPressed)
         return;
@@ -406,7 +406,7 @@ void start_move_resize( awl_server_t *srv, unsigned int mode ) {
         return;
 
     /* Float the window and tell motion_notify to grab it */
-    set_floating(srv, srv->cursor.grab_client, 1);
+    client_set_floating(srv, srv->cursor.grab_client, 1);
     switch (srv->cursor.mode = mode) {
     case CurMove:
         srv->cursor.grab_cx = (int)round(srv->cursor.wlr->x) - srv->cursor.grab_client->geom.x;
@@ -427,7 +427,7 @@ void start_move_resize( awl_server_t *srv, unsigned int mode ) {
 static void pointer_focus( awl_server_t *srv, Client *c, struct wlr_surface *surface, double sx, double sy, uint32_t time ) {
     if (surface != srv->seat->pointer_state.focused_surface &&
             srv->cfg->sloppy_focus && time && c && !client_is_unmanaged(c))
-        focus_client(srv, c, 0);
+        client_focus(srv, c, 0);
 
     /* If surface is NULL, clear pointer focus */
     if (!surface) {

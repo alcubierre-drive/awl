@@ -75,6 +75,7 @@
 #include <wlr/interfaces/wlr_buffer.h>
 #include <wlr/util/log.h>
 #include <wlr/util/region.h>
+// TODO the XWAYLAND ifdef is scattered too far
 #ifdef XWAYLAND
 #include <wlr/xwayland.h>
 #include <xcb/xcb.h>
@@ -185,7 +186,7 @@ struct PertagLayout {
     const Layout *lt[2];
     /** which of :c:member:`~PertagLayout.lt` is selected */
     unsigned int sel_layout_index;
-    /** master area share (:c:func:`mon_set_master_factor`) */
+    /** master area share (:c:func:`set_master_factor_aa`) */
     float master_factor;
     /** number of master clients (change_master_count()) */
     int master_count;

@@ -123,7 +123,7 @@ void gapless_grid( awl_server_t *srv, Monitor *m ) {
         struct wlr_box box = use_Ndiv
             ? (struct wlr_box){ .x = m->w.x + b0, .y = m->w.y + a0, .width = b1 - b0, .height = a1 - a0 }
             : (struct wlr_box){ .x = m->w.x + a0, .y = m->w.y + b0, .width = a1 - a0, .height = b1 - b0 };
-        resize(srv, c, box, 0);
+        client_resize(srv, c, box, 0);
         if (use_Ndiv) { if (++cell == counts[line]) { cell = 0; line++; } }
         else if (++line == nlines) // next column, from the first row that has it
             for (cell++, line = 0; line < nlines && counts[line] <= cell; line++);
@@ -154,11 +154,11 @@ void bottom_stack( awl_server_t *srv, Monitor *m ) {
             continue;
         if (i < l->master_count) {
             int w = (m->w.width - mx) / (MIN(n, l->master_count) - i);
-            resize(srv, c, (struct wlr_box) { .x = m->w.x + mx, .y = m->w.y, .width = w, .height = mh }, 0);
+            client_resize(srv, c, (struct wlr_box) { .x = m->w.x + mx, .y = m->w.y, .width = w, .height = mh }, 0);
             mx += c->geom.width;
         } else {
             int h = m->w.height - mh;
-            resize(srv, c, (struct wlr_box) { .x = tx, .y = ty, .width = tw, .height = h }, 0);
+            client_resize(srv, c, (struct wlr_box) { .x = tx, .y = ty, .width = tw, .height = h }, 0);
             if (tw != m->w.width)
                 tx += c->geom.width;
         }
@@ -166,7 +166,7 @@ void bottom_stack( awl_server_t *srv, Monitor *m ) {
     }
 }
 
-void mon_set_master_count( awl_server_t *srv, Monitor *m, int n ) {
+void change_master_count_aa( awl_server_t *srv, Monitor *m, int n ) {
     mon_tag_layout(m)->master_count = MIN(MAX(n, 0), AWL_MAX_MASTER_COUNT);
     arrange(srv, m);
 }
@@ -178,7 +178,7 @@ void monocle( awl_server_t *srv, Monitor *m ) {
     wl_list_for_each(c, &srv->clients.list, link) {
         if (!client_visible_on_active(c, m) || c->is_floating || c->is_fullscreen || c->is_maximized)
             continue;
-        resize(srv, c, m->w, 0);
+        client_resize(srv, c, m->w, 0);
         n++;
     }
     if (n)
@@ -209,7 +209,7 @@ const Layout *selected_layout( Monitor *m ) {
     return l->lt[l->sel_layout_index];
 }
 
-void mon_set_per_tag( awl_server_t *srv, Monitor *m, int per_tag ) {
+void toggle_per_tag_aa( awl_server_t *srv, Monitor *m, int per_tag ) {
     size_t slot = per_tag_slot(m);
     if (m->per_tag == !!per_tag)
         return;
@@ -257,14 +257,14 @@ void layouts_moved( awl_server_t *srv, const Layout *old, size_t n_old ) {
     }
 }
 
-void mon_set_master_factor( awl_server_t *srv, Monitor *m, float f ) {
+void set_master_factor_aa( awl_server_t *srv, Monitor *m, float f ) {
     if (!selected_layout(m)->arrange || !(f >= 0.1 && f <= 0.9))
         return;
     mon_tag_layout(m)->master_factor = f;
     arrange(srv, m);
 }
 
-void set_tags( awl_server_t *srv, Client *c, uint32_t tags ) {
+void client_set_tags( awl_server_t *srv, Client *c, uint32_t tags ) {
     if (!(tags &= TAG_MASK(srv->cfg)))
         return;
     c->tags = tags;
@@ -290,11 +290,11 @@ void tile( awl_server_t *srv, Monitor *m ) {
         if (!client_visible_on_active(c, m) || c->is_floating || c->is_fullscreen || c->is_maximized)
             continue;
         if (i < l->master_count) {
-            resize(srv, c, (struct wlr_box){.x = m->w.x, .y = m->w.y + my, .width = mw,
+            client_resize(srv, c, (struct wlr_box){.x = m->w.x, .y = m->w.y + my, .width = mw,
                 .height = (m->w.height - my) / (MIN(n, l->master_count) - i)}, 0);
             my += c->geom.height;
         } else {
-            resize(srv, c, (struct wlr_box){.x = m->w.x + mw, .y = m->w.y + ty,
+            client_resize(srv, c, (struct wlr_box){.x = m->w.x + mw, .y = m->w.y + ty,
                 .width = m->w.width - mw, .height = (m->w.height - ty) / (n - i)}, 0);
             ty += c->geom.height;
         }
@@ -302,14 +302,14 @@ void tile( awl_server_t *srv, Monitor *m ) {
     }
 }
 
-void mon_set_tagset( awl_server_t *srv, Monitor *m, uint32_t tags ) {
+void toggle_view_aa( awl_server_t *srv, Monitor *m, uint32_t tags ) {
     if (!(tags &= TAG_MASK(srv->cfg)))
         return;
     m->tagset[m->sel_tags] = tags;
     tags_changed(srv, m);
 }
 
-void view_tags( awl_server_t *srv, Monitor *m, uint32_t tags ) {
+void view_aa( awl_server_t *srv, Monitor *m, uint32_t tags ) {
     tags &= TAG_MASK(srv->cfg);
     if (tags == m->tagset[m->sel_tags])
         return;
@@ -319,7 +319,7 @@ void view_tags( awl_server_t *srv, Monitor *m, uint32_t tags ) {
     tags_changed(srv, m);
 }
 
-void view_step( awl_server_t *srv, Monitor *m, int dir ) {
+void cycle_view_aa( awl_server_t *srv, Monitor *m, int dir ) {
     int tmax = -1;
     int tmin = 32;
     int nt = TAG_COUNT(srv->cfg);
@@ -337,7 +337,7 @@ void view_step( awl_server_t *srv, Monitor *m, int dir ) {
 
 /* after m's view or its windows' tags changed */
 static void tags_changed( awl_server_t *srv, Monitor *m ) {
-    focus_client(srv, focus_top(srv, m), 1);
+    client_focus(srv, focus_top(srv, m), 1);
     arrange(srv, m);
     bars_dirty(srv);
 }

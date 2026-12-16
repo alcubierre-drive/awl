@@ -6,6 +6,8 @@
  * (awl_config.c). Main thread only.
  */
 
+// TODO function names are not clear
+
 #include "awl_server.h"
 #include "awl_plugin_abi.h"
 #include "awl_dict.h"

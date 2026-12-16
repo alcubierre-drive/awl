@@ -77,12 +77,12 @@ static void close_mon( awl_server_t *srv, Monitor *m ) {
 
     wl_list_for_each(c, &srv->clients.list, link) {
         if (c->is_floating && c->geom.x > m->m.width)
-            resize(srv, c, (struct wlr_box){.x = c->geom.x - m->w.width, .y = c->geom.y,
+            client_resize(srv, c, (struct wlr_box){.x = c->geom.x - m->w.width, .y = c->geom.y,
                     .width = c->geom.width, .height = c->geom.height}, 0);
         if (c->mon == m)
-            set_mon(srv, c, srv->out.sel_mon, c->tags);
+            client_set_mon(srv, c, srv->out.sel_mon, c->tags);
     }
-    focus_client(srv, focus_top(srv, srv->out.sel_mon), 1);
+    client_focus(srv, focus_top(srv, srv->out.sel_mon), 1);
     bars_dirty(srv);
 }
 
@@ -316,7 +316,7 @@ static void profile_refused( awl_server_t *srv, const char *name, const char *wh
     awl_notifications_send(srv, &n);
 }
 
-void apply_output_profile( awl_server_t *srv, const char *name ) {
+void output_profile_aa( awl_server_t *srv, const char *name ) {
     const OutputProfile *p = NULL;
     const OutputSetting *s;
     int on = 0;
@@ -587,7 +587,7 @@ static void outputs_update( awl_server_t *srv ) {
         arrange(srv, m);
         /* make sure fullscreen clients have the right size */
         if ((c = focus_top(srv, m)) && c->is_fullscreen)
-            resize(srv, c, m->m, 0);
+            client_resize(srv, c, m->m, 0);
 
         /* Try to re-set the gamma LUT when updating monitors,
          * it's only really needed when enabling a disabled output, but meh. */
@@ -604,9 +604,9 @@ static void outputs_update( awl_server_t *srv ) {
     if (srv->out.sel_mon && srv->out.sel_mon->wlr_output->enabled) {
         wl_list_for_each(c, &srv->clients.list, link) {
             if (!c->mon && client_surface(c)->mapped)
-                set_mon(srv, c, srv->out.sel_mon, c->tags);
+                client_set_mon(srv, c, srv->out.sel_mon, c->tags);
         }
-        focus_client(srv, focus_top(srv, srv->out.sel_mon), 1);
+        client_focus(srv, focus_top(srv, srv->out.sel_mon), 1);
         if (srv->out.sel_mon->lock_surface) {
             client_notify_enter(srv, srv->out.sel_mon->lock_surface->surface,
                     wlr_seat_get_keyboard(srv->seat));

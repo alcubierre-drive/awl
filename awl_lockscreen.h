@@ -34,6 +34,7 @@
  * name in ``PATH``. */
 #define AWL_LOCKER "awlock"
 
+// TODO I guess some of the names can be confusing...
 
 /** :c:member:`awl_server_t.lock`, the eventfd for the logind thread and its
  * event handler, the timers, the blur over the screen while locked; before

@@ -25,7 +25,7 @@ struct awl_wallpaper {
     /** :c:member:`cfg->wallpaper.interval <awl_wallpaper_config_t.interval>` */
     struct wl_event_source *timer;
     /** what the timer switches to: :c:member:`cfg->wallpaper.mode <awl_wallpaper_config_t.mode>` or cfg_dict's "wallpaper_mode",
-     * until :c:func:`wallpaper_mode_step` */
+     * until :c:func:`wallpaper_mode_aa` */
     WallpaperMode mode;
 };
 
@@ -72,7 +72,7 @@ static void wallpaper_next( awl_process_t *proc, WallpaperMode mode, int by_time
         api->wallpaper(mode, by_timer);
 }
 
-void wallpaper_show( awl_server_t *srv, int mode ) {
+void wallpaper_aa( awl_server_t *srv, int mode ) {
     if (mode < 0 || mode > WallpaperTimerBack || mode == WallpaperModeCount) return;
     wallpaper_mode_sync(srv);
     if (mode == WallpaperTimerNext)
@@ -90,7 +90,7 @@ void wallpaper_take( awl_server_t *srv ) {
         background_set(srv->background, img, srv->cfg->wallpaper.fade_ms);
 }
 
-void wallpaper_mode_step( awl_server_t *srv, int dir ) {
+void wallpaper_mode_aa( awl_server_t *srv, int dir ) {
     static const WallpaperMode order[] = { WallpaperRand, WallpaperNext, WallpaperPrev };
     const awl_plugin_api_t *api = awl_plugins_api(srv->proc);
     const int n = LENGTH(order);

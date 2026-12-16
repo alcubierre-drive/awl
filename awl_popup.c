@@ -189,7 +189,7 @@ void popups_grab_update( awl_server_t *srv ) {
     if (win)
         wlr_seat_keyboard_notify_clear_focus(srv->seat);
     else if (!srv->clients.exclusive_focus)
-        focus_client(srv, focus_top(srv, srv->out.sel_mon), 0);
+        client_focus(srv, focus_top(srv, srv->out.sel_mon), 0);
 }
 
 /** whether something above the popups' tree (the persistent one's if

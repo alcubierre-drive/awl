@@ -49,27 +49,27 @@ static Client *sel_client( awl_server_t *srv ) {
 }
 
 void border_clock_mode( awl_server_t *srv, const Arg *arg ) {
-    set_border_clock_mode(srv, arg->i);
+    border_clock_mode_aa(srv, arg->i);
 }
 
 void change_radius( awl_server_t *srv, const Arg *arg ) {
     Client *c = sel_client(srv);
-    if (c) set_radius(srv, c, (unsigned)arg->ui);
+    if (c) change_radius_aa(srv, c, (unsigned)arg->ui);
 }
 
 void change_border_width( awl_server_t *srv, const Arg *arg ) {
     Client *c = sel_client(srv);
-    if (c) set_border_width(srv, c, (int)c->bw + arg->i);
+    if (c) client_set_border_width(srv, c, (int)c->bw + arg->i);
 }
 
 void change_master_count( awl_server_t *srv, const Arg *arg ) {
     Monitor *m = srv->out.sel_mon;
-    if (arg && m) mon_set_master_count(srv, m, mon_tag_layout(m)->master_count + arg->i);
+    if (arg && m) change_master_count_aa(srv, m, mon_tag_layout(m)->master_count + arg->i);
 }
 
 void change_opacity( awl_server_t *srv, const Arg *arg ) {
     Client *c = sel_client(srv);
-    if (arg && c) set_opacity(srv, c, c->one_minus_alpha - (arg->i > 0 ? 0.1f : -0.1f));
+    if (arg && c) change_opacity_aa(srv, c, c->one_minus_alpha - (arg->i > 0 ? 0.1f : -0.1f));
 }
 
 void cycle_layout( awl_server_t *srv, const Arg *arg ) {
@@ -81,24 +81,24 @@ void cycle_layout( awl_server_t *srv, const Arg *arg ) {
 }
 
 void cycle_view( awl_server_t *srv, const Arg *arg ) {
-    if (srv->out.sel_mon && arg->i) view_step(srv, srv->out.sel_mon, arg->i);
+    if (srv->out.sel_mon && arg->i) cycle_view_aa(srv, srv->out.sel_mon, arg->i);
 }
 
 void focus_monitor( awl_server_t *srv, const Arg *arg ) {
     Monitor *m = next_mon(srv, arg->i);
     /* next_mon() returns NULL when no monitor is enabled -- keep sel_mon as it
      * is rather than handing NULL to everything that dereferences it */
-    if (m) focus_client(srv, focus_top(srv, srv->out.sel_mon = m), 1);
+    if (m) client_focus(srv, focus_top(srv, srv->out.sel_mon = m), 1);
 }
 
 void focus_stack( awl_server_t *srv, const Arg *arg ) {
     Client *c = sel_client(srv);
-    if (c) focus_stack_next(srv, c, arg->i);
+    if (c) focus_stack_aa(srv, c, arg->i);
 }
 
 void kill_client( awl_server_t *srv, const Arg *arg ) {
     Client *c = sel_client(srv);
-    if (c) client_kill(srv, c, arg->i < 0 ? -arg->i : arg->i ? SIGKILL : 0);
+    if (c) kill_client_aa(srv, c, arg->i < 0 ? -arg->i : arg->i ? SIGKILL : 0);
 }
 
 void lock_screen( awl_server_t *srv, const Arg *arg ) {
@@ -109,31 +109,31 @@ void lock_screen( awl_server_t *srv, const Arg *arg ) {
 void maximize( awl_server_t *srv, const Arg *arg ) {
     (void)arg;
     Client *c = sel_client(srv);
-    if (c) set_maximized(srv, c, !c->is_maximized);
+    if (c) maximize_aa(srv, c, !c->is_maximized);
 }
 
 void minimize( awl_server_t *srv, const Arg *arg ) {
     (void)arg;
     Client *c = sel_client(srv);
-    if (c) set_minimized(srv, c, 1);
+    if (c) client_set_minimized(srv, c, 1);
 }
 
 void move_resize( awl_server_t *srv, const Arg *arg ) {
-    start_move_resize(srv, arg->ui);
+    move_resize_aa(srv, arg->ui);
 }
 
 void move_stack( awl_server_t *srv, const Arg *arg ) {
     Client *c = sel_client(srv);
-    if (c) move_stack_next(srv, c, arg->i);
+    if (c) move_stack_aa(srv, c, arg->i);
 }
 
 void move_to_monitor( awl_server_t *srv, const Arg *arg ) {
     Client *c = sel_client(srv);
-    if (c) set_mon(srv, c, next_mon(srv, arg->i), 0);
+    if (c) client_set_mon(srv, c, next_mon(srv, arg->i), 0);
 }
 
 void output_profile( awl_server_t *srv, const Arg *arg ) {
-    apply_output_profile(srv, arg->v);
+    output_profile_aa(srv, arg->v);
 }
 
 void quit( awl_server_t *srv, const Arg *arg ) {
@@ -150,7 +150,7 @@ void set_master_factor( awl_server_t *srv, const Arg *arg ) {
     Monitor *m = srv->out.sel_mon;
     if (!arg || (arg->ui & 0x7fffffffu) > 0x7f800000u /* ignore NaN, never store */ || !m)
         return;
-    mon_set_master_factor(srv, m, arg->f < 1.0f ? arg->f + mon_tag_layout(m)->master_factor : arg->f - 1.0f);
+    set_master_factor_aa(srv, m, arg->f < 1.0f ? arg->f + mon_tag_layout(m)->master_factor : arg->f - 1.0f);
 }
 
 void spawn( awl_server_t *srv, const Arg *arg ) {
@@ -163,7 +163,7 @@ void switch_vt( awl_server_t *srv, const Arg *arg ) {
 
 void tag( awl_server_t *srv, const Arg *arg ) {
     Client *c = sel_client(srv);
-    if (c) set_tags(srv, c, arg->ui);
+    if (c) client_set_tags(srv, c, arg->ui);
 }
 
 void toggle_bar( awl_server_t *srv, const Arg *arg ) {
@@ -174,19 +174,19 @@ void toggle_bar( awl_server_t *srv, const Arg *arg ) {
 void toggle_border( awl_server_t *srv, const Arg *arg ) {
     (void)arg;
     Client *c = sel_client(srv);
-    if (c) set_border_width(srv, c, c->bw ? 0 : (int)srv->cfg->border_px);
+    if (c) client_set_border_width(srv, c, c->bw ? 0 : (int)srv->cfg->border_px);
 }
 
 void toggle_floating( awl_server_t *srv, const Arg *arg ) {
     (void)arg;
     Client *c = sel_client(srv);
-    if (c && !c->is_fullscreen) set_floating(srv, c, !c->is_floating);
+    if (c && !c->is_fullscreen) client_set_floating(srv, c, !c->is_floating);
 }
 
 void toggle_fullscreen( awl_server_t *srv, const Arg *arg ) {
     (void)arg;
     Client *c = sel_client(srv);
-    if (c) set_fullscreen(srv, c, !c->is_fullscreen);
+    if (c) client_set_fullscreen(srv, c, !c->is_fullscreen);
 }
 
 void toggle_idle_inhibit( awl_server_t *srv, const Arg *arg ) {
@@ -196,40 +196,40 @@ void toggle_idle_inhibit( awl_server_t *srv, const Arg *arg ) {
 void toggle_on_top( awl_server_t *srv, const Arg *arg ) {
     (void)arg;
     Client *c = sel_client(srv);
-    if (c && !c->is_fullscreen) set_on_top(srv, c, !c->is_on_top);
+    if (c && !c->is_fullscreen) toggle_on_top_aa(srv, c, !c->is_on_top);
 }
 
 void toggle_per_tag( awl_server_t *srv, const Arg *arg ) {
     (void)arg;
-    if (srv->out.sel_mon) mon_set_per_tag(srv, srv->out.sel_mon, !srv->out.sel_mon->per_tag);
+    if (srv->out.sel_mon) toggle_per_tag_aa(srv, srv->out.sel_mon, !srv->out.sel_mon->per_tag);
 }
 
 void toggle_tag( awl_server_t *srv, const Arg *arg ) {
     Client *c = sel_client(srv);
-    if (c) set_tags(srv, c, c->tags ^ arg->ui);
+    if (c) client_set_tags(srv, c, c->tags ^ arg->ui);
 }
 
 void toggle_view( awl_server_t *srv, const Arg *arg ) {
     Monitor *m = srv->out.sel_mon;
-    if (m) mon_set_tagset(srv, m, m->tagset[m->sel_tags] ^ arg->ui);
+    if (m) toggle_view_aa(srv, m, m->tagset[m->sel_tags] ^ arg->ui);
 }
 
 void unminimize( awl_server_t *srv, const Arg *arg ) {
     (void)arg;
     Client *c = hidden_top(srv, srv->out.sel_mon);
-    if (c) set_minimized(srv, c, 0);
+    if (c) client_set_minimized(srv, c, 0);
 }
 
 void view( awl_server_t *srv, const Arg *arg ) {
-    if (srv->out.sel_mon) view_tags(srv, srv->out.sel_mon, arg->ui);
+    if (srv->out.sel_mon) view_aa(srv, srv->out.sel_mon, arg->ui);
 }
 
 void wallpaper( awl_server_t *srv, const Arg *arg ) {
-    wallpaper_show(srv, arg->i);
+    wallpaper_aa(srv, arg->i);
 }
 
 void wallpaper_mode( awl_server_t *srv, const Arg *arg ) {
-    wallpaper_mode_step(srv, arg->i);
+    wallpaper_mode_aa(srv, arg->i);
 }
 
 /** The config's state (:c:member:`awl_server_t.conf`), from :c:func:`config_init` to

@@ -10,6 +10,8 @@
  * (awl_plugin_host.h). Main thread only.
  */
 
+// TODO funciton names!
+
 #include "awl_server.h"
 
 /** :c:member:`awl_server_t.bars` and the hover's timers, before the first monitor */

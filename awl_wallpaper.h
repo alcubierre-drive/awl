@@ -22,7 +22,7 @@ void wallpaper_take( awl_server_t *srv );
 /** switches to the wallpaper mode, a :c:enum:`WallpaperMode`, says (the
  * timer's next or back: as the timer's mode goes); other values are
  * ignored */
-void wallpaper_show( awl_server_t *srv, int mode );
+void wallpaper_aa( awl_server_t *srv, int mode );
 /** cycles the timer's mode by dir (+1: random, next, previous, random...);
  * the library tells the user */
-void wallpaper_mode_step( awl_server_t *srv, int dir );
+void wallpaper_mode_aa( awl_server_t *srv, int dir );

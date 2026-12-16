@@ -13,8 +13,8 @@
 void spawn_startup( awl_process_t *proc, const char *cmd );
 /** starts :c:member:`cfg->autostart <awl_config_t.autostart>`, once at awl's start */
 void autostart_all( awl_server_t *srv );
-/** starts :c:member:`arg->v <Arg.v>`, an argv (:c:macro:`TRAY_ICONS` first: the rest in the tray's icon
- * theme); its pid, -1 if it couldn't */
+/** starts :c:member:`arg->v <Arg.v>`, an argv (:c:macro:`TRAY_ICONS` first: the
+ * rest in the tray's icon theme); its pid, -1 if it couldn't */
 pid_t spawn_pid( awl_process_t *proc, const Arg *arg );
 /** reaps the children that exited (SIGCHLD) */
 int handle_sigchld( int signo, void *data );

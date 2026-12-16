@@ -9,6 +9,8 @@
 
 #include "awl_server.h"
 
+// TODO this is not particularly clean, but readable
+
 /** the modifier mask without Caps Lock, as keys and buttons are matched */
 #define CLEAN_MASK(mask)         (mask & ~WLR_MODIFIER_CAPS)
 /** a binding's mod (:c:member:`Key.mod`, :c:member:`Button.mod`) with :c:macro:`MODKEY` as :c:member:`cfg->mod_key <awl_config_t.mod_key>` */
@@ -45,7 +47,7 @@ void check_idle_inhibitor( awl_server_t *srv, struct wlr_surface *exclude );
  * value is ignored */
 void set_idle_mode( awl_server_t *srv, int mode );
 /** the :c:enum:`awl_idle_mode` :c:func:`set_idle_mode` set */
-awl_idle_mode_t idle_mode_get( awl_server_t *srv );
+awl_idle_mode_t get_idle_mode( awl_server_t *srv );
 /** a key or the pointer: for the idle notifier's clients, the
  * notifications' timeouts (:c:func:`awl_notifications_activity`) and
  * :c:member:`awl_config_t.idle_seconds` */

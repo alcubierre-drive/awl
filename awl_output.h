@@ -9,6 +9,7 @@
 
 #include "awl_server.h"
 
+// TODO these function names are difficult to understand...
 
 /* the backend's new outputs, the output layout's changes, and requests of
  * the output management and output power management protocols */
@@ -31,7 +32,7 @@ Monitor *next_mon( awl_server_t *srv, int add );
 void set_sel_mon( awl_server_t *srv, Monitor *m );
 /** applies the :c:type:`OutputProfile` named name, unless an output it turns
  * on is missing or it would turn every output off (the user is told) */
-void apply_output_profile( awl_server_t *srv, const char *name );
+void output_profile_aa( awl_server_t *srv, const char *name );
 /** the monitor whose output is named name, NULL if none */
 Monitor *monitor_named( awl_server_t *srv, const char *name );
 /** sel_mon, for the host table */

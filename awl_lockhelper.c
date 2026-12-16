@@ -5,9 +5,11 @@
 /* awlock isn't built in (meson option lock): no helper, and awl never asks
  * one, it looks for a program by that name instead (awl_lockscreen.c) */
 
-void lockhelper_start( awl_process_t *proc ) {}
-bool lockhelper_run( awl_process_t *proc, const awlock_config_t *cfg, int fd ) {return false;}
-void lockhelper_exited( awl_process_t *proc, pid_t pid ) {}
+void lockhelper_start( awl_process_t *proc ) { (void)proc; }
+bool lockhelper_run( awl_process_t *proc, const awlock_config_t *cfg, int fd ) {
+    (void)proc; (void)cfg; (void)fd; return false;
+}
+void lockhelper_exited( awl_process_t *proc, pid_t pid ) { (void)proc; (void)pid; }
 
 #else
 #include "awl_log.h"

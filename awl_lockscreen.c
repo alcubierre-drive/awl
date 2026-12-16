@@ -202,7 +202,7 @@ static void destroy_lock( awl_server_t *srv, SessionLock *lock, int unlock ) {
         AWL_wlr_scene_blur_set_shatter(srv->lock->blur, 0.01);
     }
 
-    focus_client(srv, focus_top(srv, srv->out.sel_mon), 0);
+    client_focus(srv, focus_top(srv, srv->out.sel_mon), 0);
     motion_notify(srv, 0, NULL, 0, 0, 0, 0);
 
     /* catch up on everything skipped while locked */
@@ -236,7 +236,7 @@ void destroy_lock_surface( struct wl_listener *listener, void *data ) {
                 = wl_container_of(srv->lock->cur->surfaces.next, surface, link);
         client_notify_enter(srv, surface->surface, wlr_seat_get_keyboard(srv->seat));
     } else if (!srv->locked) {
-        focus_client(srv, focus_top(srv, srv->out.sel_mon), 1);
+        client_focus(srv, focus_top(srv, srv->out.sel_mon), 1);
     } else {
         wlr_seat_keyboard_clear_focus(srv->seat);
     }
@@ -295,6 +295,7 @@ static int lock_fire( int fd, uint32_t mask, void *data ) {
     return 0;
 }
 
+// TODO AWL_AWLOCK is scattered too far. There should be stubs instead of #ifdefs
 #ifdef AWL_AWLOCK
 /** awlock's client is gone: it exited, or never started */
 static void awlock_gone( struct wl_listener *listener, void *data ) {
@@ -452,7 +453,7 @@ void lock_session( struct wl_listener *listener, void *data ) {
     }
     SessionLock *lock = session_lock->data = calloc_or_die(1, sizeof(*lock));
     lock->srv = srv;
-    focus_client(srv, NULL, 0);
+    client_focus(srv, NULL, 0);
     /* the launcher drops the keyboard, the menus go: they'd only wait under
      * the locker; a screenshot's grab ends */
     popups_hide_all(srv);

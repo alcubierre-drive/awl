@@ -12,6 +12,8 @@
 #include "awl_layout.h"
 #include "awl_lockscreen.h"
 
+// TODO this should be cleaned up!
+
 /* commands */
 static const char *const term_cmd[] = { "foot", NULL };
 static const char *const menu_cmd[] = { "wmenu-run", NULL };

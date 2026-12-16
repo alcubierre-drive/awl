@@ -50,7 +50,7 @@ static void configure_x11( struct wl_listener *listener, void *data ) {
         return;
     }
     if ((c->is_floating && c != srv->cursor.grab_client) || !selected_layout(c->mon)->arrange) {
-        resize(srv, c, (struct wlr_box){.x = event->x - c->bw,
+        client_resize(srv, c, (struct wlr_box){.x = event->x - c->bw,
                 .y = event->y - c->bw, .width = event->width + c->bw * 2,
                 .height = event->height + c->bw * 2}, 0);
     } else {
@@ -142,4 +142,9 @@ void xwayland_fini( awl_server_t *srv ) {
     wlr_xwayland_destroy(srv->xwayland);
     srv->xwayland = NULL;
 }
-#endif
+
+#else // XWAYLAND
+// stubs
+void xwayland_init( awl_server_t *srv ) { (void)srv; }
+void xwayland_fini( awl_server_t *srv ) { (void)srv; }
+#endif // XWAYLAND

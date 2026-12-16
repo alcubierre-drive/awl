@@ -32,6 +32,7 @@ int handle_sigchld( int signo, void *data ) {
     /* wlroots reaps the Xwayland fork itself and gives up on Xwayland if
      * that fails, so look first (WNOWAIT) and leave that one alone */
     while (!waitid(P_ALL, 0, &in, WEXITED | WNOHANG | WNOWAIT) && in.si_pid) {
+// TODO the xwayland define is too scattered!
 #ifdef XWAYLAND
         if (srv->xwayland && srv->xwayland->server && in.si_pid == srv->xwayland->server->pid)
             break;

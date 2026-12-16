@@ -29,6 +29,7 @@ void grab_motion( awl_server_t *srv );
 void grab_button( awl_server_t *srv, uint32_t button, int pressed, uint32_t mods );
 void grab_key( awl_server_t *srv, uint32_t sym, uint32_t mods );
 
+// TODO what are these decls? Why do they live here?
 /** :c:member:`awl_host_t.client_at` */
 Client *client_at( awl_server_t *srv, double x, double y );
 /** :c:member:`awl_host_t.client_focused` */

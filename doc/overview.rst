@@ -47,7 +47,7 @@ with it.
      - the plugins, on the poller thread (plugins/)
    * - Wallpaper
      - shows it, scaled to cover, and fades (awl_background.c); the timer and
-       the wallpaper/wallpaper_mode actions (:c:func:`wallpaper_show`, :c:func:`wallpaper_mode_step`)
+       the wallpaper/wallpaper_mode actions (:c:func:`wallpaper_aa`, :c:func:`wallpaper_mode_aa`)
      - lists the directory, picks and decodes (plugins/wallpaper.c, Wuffs)
    * - Popups
      - awl's own popups (text, or a plugin's painter), any number at once: draws and places them (awl_window.c, awl_popup.c)

@@ -126,9 +126,7 @@ static void cleanup( awl_server_t *srv ) {
     sigprocmask(SIG_UNBLOCK, &quit_sigs, NULL);
 
     cleanup_listeners(srv);
-#ifdef XWAYLAND
     xwayland_fini(srv);
-#endif
     wl_display_destroy_clients(srv->dpy);
     stop_children(srv->proc);
     wlr_xcursor_manager_destroy(srv->cursor.mgr);
@@ -560,9 +558,7 @@ static void setup( awl_server_t *srv ) {
      * e.g when running in the x11 backend or the wayland backend and the
      * compositor has Xwayland support */
     unsetenv("DISPLAY");
-#ifdef XWAYLAND
     xwayland_init(srv);
-#endif
 }
 
 int main( int argc, char *argv[] ) {
