@@ -186,6 +186,7 @@ typedef struct {
  * | is_floating: start in F mode
  * | inhibit_idle: act as idle inhibitor while open (:c:func:`check_idle_inhibitor`)
  * | self_resize: allow the window to self-resize
+ * | skip_bar: leave the window out of the bar's window list
  */
 typedef struct {
     const char *id;
@@ -194,13 +195,14 @@ typedef struct {
     uint32_t tags;
     uint16_t borderwidth;
     uint16_t monitor;
-    int w, h;
+    uint64_t w:21, h:21, wh_align:4; int64_t wh_pad:18;
     float one_minus_alpha;
     short radius;
     bool blur:1;
     bool is_floating:1;
     bool inhibit_idle:1;
     bool self_resize:1;
+    bool skip_bar:1;
 } Rule;
 
 /**

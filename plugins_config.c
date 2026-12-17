@@ -225,8 +225,9 @@ static const Rule rules[] = {
     { .id="org.gnome.Evolution", .tags=1<<8, },
     { .id="evolution-alarm-notify", .tags=1<<8, .is_floating=1, },
     { .id="org.pulseaudio.pavucontrol", .title="Volume Control", .is_floating=true, },
-    { .id="kitty", .xdg_tag="floating", .borderwidth=1+0, .radius=25, .w=-1000, .h=-600,
-                                        .blur=true, .is_floating=true, },
+    { .id="kitty", .xdg_tag="floating", .tags=-1, .borderwidth=1+0, .radius=25, .w=1000, .h=600,
+                                        .wh_align=AWL_WINDOW_AT_TOP, .wh_pad=5,
+                                        .blur=true, .is_floating=true, .skip_bar=true },
 };
 
 /* layout(s); set_layout/cycle_layout switch between them. After a reload

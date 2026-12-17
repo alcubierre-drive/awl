@@ -288,7 +288,7 @@ static void draw_bar( awl_server_t *srv, Monitor *m ) {
 
     Client* ct = focus_top(srv, m);
     wl_list_for_each(c, &srv->clients.list, link) {
-        if (c->mon != m)
+        if (c->mon != m || c->skip_bar)
             continue;
         occ |= c->tags;
         if (c->is_urgent)

@@ -114,17 +114,54 @@ static void apply_rules( awl_server_t *srv, Client *c ) {
                 mon = srv->out.mons[r->monitor-1];
             if (c->is_floating || !selected_layout(mon)->arrange) {
                 /* client is floating or in floating layout */
-                if (r->w != 0 && r->h != 0) {
-                    int x = (r->w > 0) ? mon->w.x + mon->w.width - r->w :
-                                         mon->w.x + mon->w.width/2 + r->w/2;
-                    int y = (r->h > 0) ? mon->w.y + mon->w.height - r->h :
-                                         mon->w.y + mon->w.height/2 + r->h/2;
-                    rbox = (struct wlr_box){x, y, abs(r->w), abs(r->h)};
-                }
+                if (r->w && r->h) {
+                    rbox.width = r->w;
+                    rbox.height = r->h;
+                    switch (r->wh_align) {
+                        case AWL_WINDOW_AT_TOP:
+                            rbox.x = mon->w.x + mon->w.width/2 - r->w/2;
+                            rbox.y = r->wh_pad;
+                            break;
+                        case AWL_WINDOW_AT_BOTTOM:
+                            rbox.x = mon->w.x + mon->w.width/2 - r->w/2;
+                            rbox.y = mon->w.y + mon->w.height - r->h - r->wh_pad;
+                            break;
+                        case AWL_WINDOW_AT_LEFT:
+                            rbox.x = mon->w.x + r->wh_pad;
+                            rbox.y = mon->w.y + mon->w.height/2 - r->h/2;
+                            break;
+                        case AWL_WINDOW_AT_RIGHT:
+                            rbox.x = mon->w.x + mon->w.width - r->w - r->wh_pad;
+                            rbox.y = mon->w.y + mon->w.height/2 - r->h/2;
+                            break;
+                        case AWL_WINDOW_AT_TOP_LEFT:
+                            rbox.x = mon->w.x + r->wh_pad;
+                            rbox.y = r->wh_pad;
+                            break;
+                        case AWL_WINDOW_AT_TOP_RIGHT:
+                            rbox.x = mon->w.x + mon->w.width - r->w - r->wh_pad;
+                            rbox.y = r->wh_pad;
+                            break;
+                        case AWL_WINDOW_AT_BOTTOM_LEFT:
+                            rbox.x = mon->w.x + r->wh_pad;
+                            rbox.y = mon->w.y + mon->w.height - r->h - r->wh_pad;
+                            break;
+                        case AWL_WINDOW_AT_BOTTOM_RIGHT:
+                            rbox.x = mon->w.x + mon->w.width - r->w - r->wh_pad;
+                            rbox.y = mon->w.y + mon->w.height - r->h - r->wh_pad;
+                            break;
+                        case AWL_WINDOW_AT_CENTER:
+                        default:
+                            rbox.x = mon->w.x + mon->w.width/2 - r->w/2;
+                            rbox.y = mon->w.y + mon->w.height/2 - r->h/2;
+                            break;
+                    }
+                };
             }
             c->one_minus_alpha = r->one_minus_alpha;
             c->inhibit_idle |= r->inhibit_idle;
             c->self_resize |= r->self_resize;
+            c->skip_bar |= r->skip_bar;
             if (r->blur && !c->blur) attach_blur(srv->cfg, c);
             c->bw = r->borderwidth ? r->borderwidth-1u : srv->cfg->border_px;
             c->radius = r->radius;
